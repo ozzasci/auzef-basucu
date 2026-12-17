@@ -1,4 +1,4 @@
-﻿package com.auzef.basucu.alarm
+package com.auzef.basucu.alarm
 
 import android.app.NotificationManager
 import android.app.PendingIntent

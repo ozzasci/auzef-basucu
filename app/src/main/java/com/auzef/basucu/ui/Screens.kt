@@ -1,4 +1,4 @@
-﻿package com.auzef.basucu.ui
+package com.auzef.basucu.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -147,7 +147,7 @@ fun StatsScreen(gecmis: List<TestGecmisiEntity>, yanlisSayisi: Int) {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Genel Başarı: %$basari", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Toplam Çözülen: $toplamCozulen  |  Doğru: $toplamDogru  \vert{}  Yanlış: $toplamYanlis")
+                Text("Toplam Çözülen: $toplamCozulen  |  Doğru: $toplamDogru  vert{}  Yanlış: $toplamYanlis")
                 Text("Tekrar Bekleyen Yanlışlar: $yanlisSayisi", color = Color(0xFFC62828))
             }
         }
