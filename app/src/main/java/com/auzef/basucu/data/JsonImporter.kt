@@ -20,14 +20,16 @@ data class JsonSoru(
     @SerializedName("aciklama") val aciklama: String? = ""
 )
 
-// 2. Format: Düz dizi ([{ "courseId": "...", "question": "...", "options": [...], "answer": "..." }])
+// 2. & 3. Format: Düz dizi (courseId+answer VEYA subject+correctIndex)
 data class FlatJsonSoru(
     @SerializedName("id") val id: String? = null,
     @SerializedName("courseId") val courseId: String? = null,
+    @SerializedName("subject") val subject: String? = null,
     @SerializedName("unit") val unit: Int? = null,
     @SerializedName("question") val question: String? = null,
     @SerializedName("options") val options: List<String>? = null,
     @SerializedName("answer") val answer: String? = null,
+    @SerializedName("correctIndex") val correctIndex: Int? = null,
     @SerializedName("explanation") val explanation: String? = null
 )
 
@@ -44,7 +46,8 @@ object JsonImporter {
         }
     }
 
-    private fun formatDersAdi(courseId: String?): String {
+    private fun formatDersAdi(courseId: String?, subject: String?): String {
+        if (!subject.isNullOrBlank()) return subject.trim()
         return when (courseId?.trim()?.lowercase()) {
             "gayrimuslimler_20yy" -> "20. Yüzyılda Gayrimüslimler"
             "osmanli_1789_1908" -> "Osmanlı Tarihi (1789-1908)"
@@ -56,10 +59,6 @@ object JsonImporter {
         }
     }
 
-    /**
-     * Hem tek paketli JSON hem de birleşik düz dizi JSON formatını destekler.
-     * Tüm soruları eksiksiz olarak veritabanına kaydeder.
-     */
     suspend fun importFromJson(dao: AuzefDao, jsonText: String, varsayilanKategori: String? = null): Result<Int> {
         return try {
             val trimmed = jsonText.trim()
@@ -73,9 +72,9 @@ object JsonImporter {
                     return Result.failure(IllegalArgumentException("JSON dizisi boş."))
                 }
 
-                // Derslere göre grupla (her ders ayrı paket olarak görünsün ve ayrı silinebilsin)
-                val gruplar = list.groupBy { formatDersAdi(it.courseId) }
+                val gruplar = list.groupBy { formatDersAdi(it.courseId, it.subject) }
                 var toplamYuklenen = 0
+                val harfler = listOf("A", "B", "C", "D", "E")
 
                 for ((dersAdi, sorular) in gruplar) {
                     val paketId = dao.insertPaket(
@@ -87,14 +86,19 @@ object JsonImporter {
                         )
                     )
 
-                    val harfler = listOf("A", "B", "C", "D", "E")
                     val entityList = sorular.map { s ->
                         val opts = s.options ?: emptyList()
-                        val dogruMetin = s.answer?.trim() ?: ""
-                        val dogruIndex = opts.indexOfFirst { it.trim() == dogruMetin }
                         val dogruHarf = when {
-                            dogruIndex in harfler.indices -> harfler[dogruIndex]
-                            dogruMetin.length == 1 && dogruMetin.uppercase() in harfler -> dogruMetin.uppercase()
+                            s.correctIndex != null && s.correctIndex in harfler.indices -> harfler[s.correctIndex]
+                            !s.answer.isNullOrBlank() -> {
+                                val dogruMetin = s.answer.trim()
+                                val idx = opts.indexOfFirst { it.trim() == dogruMetin }
+                                when {
+                                    idx in harfler.indices -> harfler[idx]
+                                    dogruMetin.length == 1 && dogruMetin.uppercase() in harfler -> dogruMetin.uppercase()
+                                    else -> "A"
+                                }
+                            }
                             else -> "A"
                         }
 
@@ -102,7 +106,7 @@ object JsonImporter {
                             paketId = paketId,
                             ders = dersAdi,
                             kategori = kategori,
-                            donem = s.unit?.let { "Ünite $it" } ?: "Genel",
+                            donem = s.unit?.let { "Ünite $it" } ?: "Deneme",
                             soruMetni = s.question?.trim() ?: "",
                             secenekA = opts.getOrNull(0)?.trim() ?: "",
                             secenekB = opts.getOrNull(1)?.trim() ?: "",
