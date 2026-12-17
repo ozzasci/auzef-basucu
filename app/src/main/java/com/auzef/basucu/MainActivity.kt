@@ -383,6 +383,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onAnswer = { soru, dogruMu ->
                                 dailyGoal = DailyGoalHelper.recordQuestionAnswered(context)
+                                SmartQuizHelper.markSeen(context, soru.id)
                                 scope.launch {
                                     if (dogruMu) {
                                         SoundHelper.playCorrect(context, soundEnabled, hapticEnabled)
@@ -499,21 +500,21 @@ class MainActivity : ComponentActivity() {
                                         paketler = paketler,
                                         onStartKategori = { kat ->
                                             scope.launch {
-                                                val liste = dao.getSorularByKategori(kat).let { if (seciliSoruLimiti > 0) it.shuffled().take(seciliSoruLimiti) else it }
+                                                val liste = dao.getSorularByKategori(kat).let { SmartQuizHelper.selectSmart(context, it, seciliSoruLimiti) }
                                                 if (liste.isEmpty()) Toast.makeText(context, "Bu kategoride henüz soru yok.", Toast.LENGTH_SHORT).show()
                                                 else startQuiz("${kat.uppercase()} Testi", kat, liste)
                                             }
                                         },
                                         onStartPaket = { paket ->
                                             scope.launch {
-                                                val liste = dao.getSorularByPaket(paket.id).let { if (seciliSoruLimiti > 0) it.shuffled().take(seciliSoruLimiti) else it }
+                                                val liste = dao.getSorularByPaket(paket.id).let { SmartQuizHelper.selectSmart(context, it, seciliSoruLimiti) }
                                                 if (liste.isEmpty()) Toast.makeText(context, "Bu pakette soru bulunamadı.", Toast.LENGTH_SHORT).show()
                                                 else startQuiz(paket.ders, paket.kategori, liste)
                                             }
                                         },
                                         onStartYanlislar = {
                                             scope.launch {
-                                                val liste = dao.getYanlisSorular().let { if (seciliSoruLimiti > 0) it.shuffled().take(seciliSoruLimiti) else it }
+                                                val liste = dao.getYanlisSorular().let { SmartQuizHelper.selectSmart(context, it, seciliSoruLimiti) }
                                                 if (liste.isEmpty()) Toast.makeText(context, "Tekrar bekleyen yanlış soru yok.", Toast.LENGTH_SHORT).show()
                                                 else startQuiz("Yanlışlarım", "yanlislar", liste)
                                             }
@@ -525,7 +526,7 @@ class MainActivity : ComponentActivity() {
                                                     Toast.makeText(context, "Henüz yıldızlı soru eklemedin.", Toast.LENGTH_SHORT).show()
                                                 } else {
                                                     val all = dao.getSorularByKategori("vize") + dao.getSorularByKategori("final") + dao.getSorularByKategori("deneme")
-                                                    val liste = all.filter { it.id in ids }.let { if (seciliSoruLimiti > 0) it.shuffled().take(seciliSoruLimiti) else it }
+                                                    val liste = all.filter { it.id in ids }.let { SmartQuizHelper.selectSmart(context, it, seciliSoruLimiti) }
                                                     if (liste.isEmpty()) Toast.makeText(context, "Yıldızlı sorular bulunamadı.", Toast.LENGTH_SHORT).show()
                                                     else startQuiz("Yıldızlı Sorularım", "yildizlar", liste)
                                                 }

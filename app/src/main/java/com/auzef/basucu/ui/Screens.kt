@@ -1,6 +1,8 @@
 package com.auzef.basucu.ui
 
 import android.content.Intent
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auzef.basucu.alarm.AlarmSlotConfig
 import com.auzef.basucu.data.DailyGoalState
+import com.auzef.basucu.data.SmartQuizHelper
 import com.auzef.basucu.data.PaketEntity
 import com.auzef.basucu.data.SavedQuizSession
 import com.auzef.basucu.data.SoruEntity
@@ -1036,7 +1039,29 @@ fun QuizScreen(
         val soru = sorular.getOrNull(index) ?: return
     val scrollState = rememberScrollState()
     val isStarred = soru.id in starredIds
-    val qCtx = LocalContext.current
+        val qCtx = LocalContext.current
+    var ttsLang by remember { mutableStateOf("tr") }
+    var isSpeaking by remember { mutableStateOf(false) }
+    val tts = remember {
+        var instance: TextToSpeech? = null
+        instance = TextToSpeech(qCtx) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                instance?.language = Locale("tr", "TR")
+            }
+        }
+        instance
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            tts.stop()
+            tts.shutdown()
+        }
+    }
+    LaunchedEffect(soru.id) {
+        tts.stop()
+        isSpeaking = false
+    }
+    val shuffledOptions = remember(soru.id) { SmartQuizHelper.shuffleOptions(soru) }
     var kalanSaniye by remember(timeLimitSeconds) { mutableStateOf(timeLimitSeconds) }
 
     LaunchedEffect(timeLimitSeconds) {
@@ -1077,6 +1102,31 @@ fun QuizScreen(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
+                        FilterChip(
+                selected = ttsLang == "en",
+                onClick = {
+                    ttsLang = if (ttsLang == "tr") "en" else "tr"
+                    tts.stop()
+                    isSpeaking = false
+                },
+                label = { Text(if (ttsLang == "tr") "TR" else "EN") }
+            )
+            IconButton(onClick = {
+                if (isSpeaking) {
+                    tts.stop()
+                    isSpeaking = false
+                } else {
+                    tts.language = if (ttsLang == "tr") Locale("tr", "TR") else Locale.US
+                    tts.speak(soru.soruMetni, TextToSpeech.QUEUE_FLUSH, null, "q_${soru.id}")
+                    isSpeaking = true
+                }
+            }) {
+                Icon(
+                    if (isSpeaking) Icons.Default.Close else Icons.Default.PlayArrow,
+                    contentDescription = "Soruyu Sesli Oku",
+                    tint = if (isSpeaking) Color(0xFFC62828) else MaterialTheme.colorScheme.primary
+                )
+            }
             IconButton(onClick = { shareSoru(qCtx, soru) }) {
                 Icon(Icons.Default.Share, contentDescription = "Paylaş", tint = MaterialTheme.colorScheme.primary)
             }
@@ -1130,13 +1180,7 @@ fun QuizScreen(
                 }
             }
 
-            val secenekler = listOf(
-                "A" to soru.secenekA,
-                "B" to soru.secenekB,
-                "C" to soru.secenekC,
-                "D" to soru.secenekD,
-                "E" to soru.secenekE
-            ).filter { it.second.isNotBlank() }
+            val secenekler = shuffledOptions.options.filter { it.second.isNotBlank() }
 
             secenekler.forEach { (harf, metin) ->
                 val renk = when {
