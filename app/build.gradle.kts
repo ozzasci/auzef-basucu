@@ -1,4 +1,4 @@
-﻿plugins {
+plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
@@ -8,15 +8,32 @@ android {
     namespace = "com.auzef.basucu"
     compileSdk = 34
 
+    val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
     defaultConfig {
         applicationId = "com.auzef.basucu"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = runNumber
+        versionName = "1.0.$runNumber"
+    }
+
+    signingConfigs {
+        create("stable") {
+            storeFile = file("stable.keystore")
+            storePassword = "auzefpassword"
+            keyAlias = "auzefkey"
+            keyPassword = "auzefpassword"
+        }
     }
 
     buildTypes {
+        debug {
+            val keystoreFile = file("stable.keystore")
+            if (keystoreFile.exists()) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
+        }
         release {
             isMinifyEnabled = false
         }
@@ -59,15 +76,11 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Room Database
     val roomVersion = "2.6.1"
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
 
-    // JSON (Gson)
     implementation("com.google.code.gson:gson:2.11.0")
-
-    // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }

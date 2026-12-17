@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Kep / Akademik sembol -->
+    <path
+        android:fillColor="#FFD54F"
+        android:pathData="M54,28L24,42L54,56L84,42Z"/>
+    <!-- Kitap / Gövde -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,50v16c0,6 9,11 20,11s20,-5 20,-11V50L54,60Z"/>
+    <!-- Püskül -->
+    <path
+        android:fillColor="#FFD54F"
+        android:pathData="M80,43h3v20h-3z"/>
+</vector>
