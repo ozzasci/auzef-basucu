@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import com.auzef.basucu.alarm.AlarmHelper
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var themeMode by remember { mutableStateOf(prefs.getString("theme_mode", "system") ?: "system") }
+            var themePalette by remember { mutableStateOf(prefs.getString("theme_palette", "bordo") ?: "bordo") }
             var fontScale by remember { mutableStateOf(prefs.getString("font_scale", "normal") ?: "normal") }
             var soundEnabled by remember { mutableStateOf(prefs.getBoolean("sound_enabled", true)) }
             var hapticEnabled by remember { mutableStateOf(prefs.getBoolean("haptic_enabled", true)) }
@@ -70,8 +72,116 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
 
+            val auzefLightColors = lightColorScheme(
+                primary = Color(0xFF6D1A2B),
+                onPrimary = Color(0xFFF5ECD7),
+                primaryContainer = Color(0xFF8C2D3E),
+                onPrimaryContainer = Color(0xFFF5ECD7),
+                secondary = Color(0xFF9C7A3C),
+                onSecondary = Color(0xFFFFFFFF),
+                secondaryContainer = Color(0xFFEADBC0),
+                onSecondaryContainer = Color(0xFF4A101C),
+                background = Color(0xFFFAF5EA),
+                onBackground = Color(0xFF2B181B),
+                surface = Color(0xFFFAF5EA),
+                onSurface = Color(0xFF2B181B),
+                surfaceVariant = Color(0xFFEFE6D5),
+                onSurfaceVariant = Color(0xFF5A3E42)
+            )
+
+            val auzefDarkColors = darkColorScheme(
+                primary = Color(0xFFE3B878),
+                onPrimary = Color(0xFF3E0F19),
+                primaryContainer = Color(0xFF6D1A2B),
+                onPrimaryContainer = Color(0xFFF5ECD7),
+                secondary = Color(0xFFD4AF6A),
+                onSecondary = Color(0xFF2C1600),
+                secondaryContainer = Color(0xFF4A1D27),
+                onSecondaryContainer = Color(0xFFF5ECD7),
+                background = Color(0xFF1A1113),
+                onBackground = Color(0xFFF5ECD7),
+                surface = Color(0xFF1A1113),
+                onSurface = Color(0xFFF5ECD7),
+                surfaceVariant = Color(0xFF2A1B1E),
+                onSurfaceVariant = Color(0xFFE2D3BF)
+            )
+
+                        val auzefTurkuazLight = lightColorScheme(
+                primary = Color(0xFF0E5A6D),
+                onPrimary = Color(0xFFF4F8F9),
+                primaryContainer = Color(0xFF1A7A8C),
+                onPrimaryContainer = Color(0xFFF4F8F9),
+                secondary = Color(0xFFC29B38),
+                onSecondary = Color(0xFFFFFFFF),
+                secondaryContainer = Color(0xFFD8EDF1),
+                onSecondaryContainer = Color(0xFF083945),
+                background = Color(0xFFF4F8F9),
+                onBackground = Color(0xFF13262B),
+                surface = Color(0xFFF4F8F9),
+                onSurface = Color(0xFF13262B),
+                surfaceVariant = Color(0xFFE0ECEF),
+                onSurfaceVariant = Color(0xFF335259)
+            )
+
+            val auzefTurkuazDark = darkColorScheme(
+                primary = Color(0xFF56C2D6),
+                onPrimary = Color(0xFF003640),
+                primaryContainer = Color(0xFF0E5A6D),
+                onPrimaryContainer = Color(0xFFE0F4F7),
+                secondary = Color(0xFFE0C068),
+                onSecondary = Color(0xFF2B2000),
+                secondaryContainer = Color(0xFF14424E),
+                onSecondaryContainer = Color(0xFFE0F4F7),
+                background = Color(0xFF0F181A),
+                onBackground = Color(0xFFE8F1F2),
+                surface = Color(0xFF0F181A),
+                onSurface = Color(0xFFE8F1F2),
+                surfaceVariant = Color(0xFF1B2B2E),
+                onSurfaceVariant = Color(0xFFB5CBD0)
+            )
+
+            val auzefZeytinLight = lightColorScheme(
+                primary = Color(0xFF2D4F3E),
+                onPrimary = Color(0xFFF5F2E9),
+                primaryContainer = Color(0xFF426B56),
+                onPrimaryContainer = Color(0xFFF5F2E9),
+                secondary = Color(0xFFA67C52),
+                onSecondary = Color(0xFFFFFFFF),
+                secondaryContainer = Color(0xFFE2E8DD),
+                onSecondaryContainer = Color(0xFF1D362A),
+                background = Color(0xFFF5F2E9),
+                onBackground = Color(0xFF1F2622),
+                surface = Color(0xFFF5F2E9),
+                onSurface = Color(0xFF1F2622),
+                surfaceVariant = Color(0xFFE6E2D5),
+                onSurfaceVariant = Color(0xFF46524B)
+            )
+
+            val auzefZeytinDark = darkColorScheme(
+                primary = Color(0xFF8CC2A5),
+                onPrimary = Color(0xFF0E2B1D),
+                primaryContainer = Color(0xFF2D4F3E),
+                onPrimaryContainer = Color(0xFFE6F0EA),
+                secondary = Color(0xFFD1A97E),
+                onSecondary = Color(0xFF2E1E0D),
+                secondaryContainer = Color(0xFF223B2F),
+                onSecondaryContainer = Color(0xFFE6F0EA),
+                background = Color(0xFF121714),
+                onBackground = Color(0xFFECEAE2),
+                surface = Color(0xFF121714),
+                onSurface = Color(0xFFECEAE2),
+                surfaceVariant = Color(0xFF202924),
+                onSurfaceVariant = Color(0xFFC2CCC6)
+            )
+
+            val activeColors = when (themePalette) {
+                "turkuaz" -> if (isDark) auzefTurkuazDark else auzefTurkuazLight
+                "zeytin"  -> if (isDark) auzefZeytinDark else auzefZeytinLight
+                else      -> if (isDark) auzefDarkColors else auzefLightColors
+            }
+
             MaterialTheme(
-                colorScheme = if (isDark) darkColorScheme() else lightColorScheme()
+                colorScheme = activeColors
             ) {
                 val context = LocalContext.current
                 val scope = rememberCoroutineScope()
@@ -511,6 +621,11 @@ class MainActivity : ComponentActivity() {
                                     )
                                     3 -> SettingsScreen(
                                         themeMode = themeMode,
+                                        themePalette = themePalette,
+                                        onPaletteChange = { newPal ->
+                                            themePalette = newPal
+                                            prefs.edit().putString("theme_palette", newPal).apply()
+                                        },
                                         onThemeChange = { newMode ->
                                             themeMode = newMode
                                             prefs.edit().putString("theme_mode", newMode).apply()
