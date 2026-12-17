@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -41,13 +42,31 @@ class MainActivity : ComponentActivity() {
             "1.0.1"
         }
 
+        val prefs = getSharedPreferences(AlarmHelper.PREFS_NAME, Context.MODE_PRIVATE)
+
         setContent {
-            MaterialTheme {
+            var themeMode by remember { mutableStateOf(prefs.getString("theme_mode", "system") ?: "system") }
+            val isDark = when (themeMode) {
+                "dark" -> true
+                "light" -> false
+                else -> isSystemInDarkTheme()
+            }
+
+            MaterialTheme(
+                colorScheme = if (isDark) darkColorScheme() else lightColorScheme()
+            ) {
                 val context = LocalContext.current
                 val scope = rememberCoroutineScope()
 
                 var aktifSekme by remember { mutableStateOf(0) }
                 var bekleyenKategori by remember { mutableStateOf("vize") }
+                var seciliSoruLimiti by remember { mutableStateOf(20) }
+
+                var examName by remember { mutableStateOf(prefs.getString("exam_name", "AUZEF Final") ?: "AUZEF Final") }
+                var examDay by remember { mutableStateOf(prefs.getInt("exam_day", 10)) }
+                var examMonth by remember { mutableStateOf(prefs.getInt("exam_month", 1)) }
+                var examYear by remember { mutableStateOf(prefs.getInt("exam_year", 2027)) }
+                var examSet by remember { mutableStateOf(prefs.getBoolean("exam_set", false)) }
 
                 var aktifQuizBaslik by remember { mutableStateOf<String?>(null) }
                 var aktifQuizSorular by remember { mutableStateOf<List<SoruEntity>>(emptyList()) }
@@ -99,138 +118,165 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                if (aktifQuizSorular.isNotEmpty() && aktifQuizBaslik != null) {
-                    QuizScreen(
-                        baslik = aktifQuizBaslik!!,
-                        sorular = aktifQuizSorular,
-                        onAnswer = { soru, dogruMu ->
-                            scope.launch {
-                                if (dogruMu) dao.isaretleDogru(soru.id) else dao.isaretleYanlis(soru.id)
-                            }
-                        },
-                        onFinish = { dogru, yanlis ->
-                            scope.launch {
-                                dao.insertTestGecmisi(
-                                    TestGecmisiEntity(
-                                        kategori = aktifQuizKategori,
-                                        ders = aktifQuizBaslik ?: "Karışık",
-                                        toplamSoru = dogru + yanlis,
-                                        dogruSayisi = dogru,
-                                        yanlisSayisi = yanlis
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    if (aktifQuizSorular.isNotEmpty() && aktifQuizBaslik != null) {
+                        QuizScreen(
+                            baslik = aktifQuizBaslik!!,
+                            sorular = aktifQuizSorular,
+                            onAnswer = { soru, dogruMu ->
+                                scope.launch {
+                                    if (dogruMu) dao.isaretleDogru(soru.id) else dao.isaretleYanlis(soru.id)
+                                }
+                            },
+                            onFinish = { dogru, yanlis ->
+                                scope.launch {
+                                    dao.insertTestGecmisi(
+                                        TestGecmisiEntity(
+                                            kategori = aktifQuizKategori,
+                                            ders = aktifQuizBaslik ?: "Karışık",
+                                            toplamSoru = dogru + yanlis,
+                                            dogruSayisi = dogru,
+                                            yanlisSayisi = yanlis
+                                        )
                                     )
-                                )
-                                Toast.makeText(context, "Test bitti! Doğru: $dogru, Yanlış: $yanlis", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, "Test bitti! Doğru: $dogru, Yanlış: $yanlis", Toast.LENGTH_LONG).show()
+                                    aktifQuizSorular = emptyList()
+                                    aktifQuizBaslik = null
+                                    aktifSekme = 2
+                                }
+                            },
+                            onExit = {
                                 aktifQuizSorular = emptyList()
                                 aktifQuizBaslik = null
-                                aktifSekme = 2
                             }
-                        },
-                        onExit = {
-                            aktifQuizSorular = emptyList()
-                            aktifQuizBaslik = null
-                        }
-                    )
-                } else {
-                    Scaffold(
-                        bottomBar = {
-                            NavigationBar {
-                                NavigationBarItem(
-                                    selected = aktifSekme == 0,
-                                    onClick = { aktifSekme = 0 },
-                                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                                    label = { Text("Ana Sayfa") }
-                                )
-                                NavigationBarItem(
-                                    selected = aktifSekme == 1,
-                                    onClick = { aktifSekme = 1 },
-                                    icon = { Icon(Icons.Default.UploadFile, contentDescription = null) },
-                                    label = { Text("JSON") }
-                                )
-                                NavigationBarItem(
-                                    selected = aktifSekme == 2,
-                                    onClick = { aktifSekme = 2 },
-                                    icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
-                                    label = { Text("statistik") }
-                                )
-                                NavigationBarItem(
-                                    selected = aktifSekme == 3,
-                                    onClick = { aktifSekme = 3 },
-                                    icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
-                                    label = { Text("Bildirim") }
-                                )
+                        )
+                    } else {
+                        Scaffold(
+                            bottomBar = {
+                                NavigationBar {
+                                    NavigationBarItem(
+                                        selected = aktifSekme == 0,
+                                        onClick = { aktifSekme = 0 },
+                                        icon = { Icon(Icons.Default.Home, contentDescription = null) },
+                                        label = { Text("Ana Sayfa") }
+                                    )
+                                    NavigationBarItem(
+                                        selected = aktifSekme == 1,
+                                        onClick = { aktifSekme = 1 },
+                                        icon = { Icon(Icons.Default.UploadFile, contentDescription = null) },
+                                        label = { Text("JSON") }
+                                    )
+                                    NavigationBarItem(
+                                        selected = aktifSekme == 2,
+                                        onClick = { aktifSekme = 2 },
+                                        icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
+                                        label = { Text("statistik") }
+                                    )
+                                    NavigationBarItem(
+                                        selected = aktifSekme == 3,
+                                        onClick = { aktifSekme = 3 },
+                                        icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                                        label = { Text("Ayarlar") }
+                                    )
+                                }
                             }
-                        }
-                    ) { padding ->
-                        Box(modifier = Modifier.padding(padding)) {
-                            when (aktifSekme) {
-                                0 -> HomeScreen(
-                                    toplamSoru = toplamSoru,
-                                    vizeSayisi = vizeSayisi,
-                                    finalSayisi = finalSayisi,
-                                    denemeSayisi = denemeSayisi,
-                                    yanlisSayisi = yanlisSorular.size,
-                                    paketler = paketler,
-                                    onStartKategori = { kat ->
-                                        scope.launch {
-                                            val liste = dao.getSorularByKategori(kat)
-                                            if (liste.isEmpty()) {
-                                                Toast.makeText(context, "Bu kategoride henüz soru yok.", Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                aktifQuizBaslik = "${kat.uppercase()} Testi"
-                                                aktifQuizKategori = kat
-                                                aktifQuizSorular = liste
+                        ) { padding ->
+                            Box(modifier = Modifier.padding(padding)) {
+                                when (aktifSekme) {
+                                    0 -> HomeScreen(
+                                        toplamSoru = toplamSoru,
+                                        seciliSoruLimiti = seciliSoruLimiti,
+                                        onSoruLimitiDegistir = { seciliSoruLimiti = it },
+                                        sinavAdi = examName,
+                                        sinavKalanGun = if (examSet) hesaplaKalanGun(examDay, examMonth, examYear) else null,
+                                        vizeSayisi = vizeSayisi,
+                                        finalSayisi = finalSayisi,
+                                        denemeSayisi = denemeSayisi,
+                                        yanlisSayisi = yanlisSorular.size,
+                                        paketler = paketler,
+                                        onStartKategori = { kat ->
+                                            scope.launch {
+                                                val liste = dao.getSorularByKategori(kat).let { if (seciliSoruLimiti > 0) it.shuffled().take(seciliSoruLimiti) else it }
+                                                if (liste.isEmpty()) {
+                                                    Toast.makeText(context, "Bu kategoride henüz soru yok.", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    aktifQuizBaslik = "${kat.uppercase()} Testi"
+                                                    aktifQuizKategori = kat
+                                                    aktifQuizSorular = liste
+                                                }
+                                            }
+                                        },
+                                        onStartPaket = { paket ->
+                                            scope.launch {
+                                                val liste = dao.getSorularByPaket(paket.id).let { if (seciliSoruLimiti > 0) it.shuffled().take(seciliSoruLimiti) else it }
+                                                if (liste.isEmpty()) {
+                                                    Toast.makeText(context, "Bu pakette soru bulunamadı.", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    aktifQuizBaslik = paket.ders
+                                                    aktifQuizKategori = paket.kategori
+                                                    aktifQuizSorular = liste
+                                                }
+                                            }
+                                        },
+                                        onStartYanlislar = {
+                                            scope.launch {
+                                                val liste = dao.getYanlisSorular().let { if (seciliSoruLimiti > 0) it.shuffled().take(seciliSoruLimiti) else it }
+                                                if (liste.isEmpty()) {
+                                                    Toast.makeText(context, "Tekrar bekleyen yanlış soru yok.", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    aktifQuizBaslik = "Yanlışlarım"
+                                                    aktifQuizKategori = "yanlislar"
+                                                    aktifQuizSorular = liste
+                                                }
                                             }
                                         }
-                                    },
-                                    onStartPaket = { paket ->
-                                        scope.launch {
-                                            val liste = dao.getSorularByPaket(paket.id)
-                                            if (liste.isEmpty()) {
-                                                Toast.makeText(context, "Bu pakette soru bulunamadı.", Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                aktifQuizBaslik = paket.ders
-                                                aktifQuizKategori = paket.kategori
-                                                aktifQuizSorular = liste
+                                    )
+                                    1 -> JsonManagerScreen(
+                                        paketler = paketler,
+                                        onPickJson = { kat ->
+                                            bekleyenKategori = kat
+                                            jsonPicker.launch(arrayOf("application/json", "*/*"))
+                                        },
+                                        onDeletePaket = { id ->
+                                            scope.launch {
+                                                dao.deleteSorularByPaket(id)
+                                                dao.deletePaket(id)
+                                                Toast.makeText(context, "Paket silindi.", Toast.LENGTH_SHORT).show()
                                             }
                                         }
-                                    },
-                                    onStartYanlislar = {
-                                        scope.launch {
-                                            val liste = dao.getYanlisSorular()
-                                            if (liste.isEmpty()) {
-                                                Toast.makeText(context, "Tekrar bekleyen yanlış soru yok.", Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                aktifQuizBaslik = "Yanlışlarım"
-                                                aktifQuizKategori = "yanlislar"
-                                                aktifQuizSorular = liste
-                                            }
-                                        }
-                                    }
-                                )
-                                1 -> JsonManagerScreen(
-                                    paketler = paketler,
-                                    onPickJson = { kat ->
-                                        bekleyenKategori = kat
-                                        jsonPicker.launch(arrayOf("application/json", "*/*"))
-                                    },
-                                    onDeletePaket = { id ->
-                                        scope.launch {
-                                            dao.deleteSorularByPaket(id)
-                                            dao.deletePaket(id)
-                                            Toast.makeText(context, "Paket silindi.", Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                )
-                                2 -> StatsScreen(gecmis = gecmis, yanlisSayisi = yanlisSorular.size)
-                                3 -> {
-                                    val prefs = context.getSharedPreferences(AlarmHelper.PREFS_NAME, Context.MODE_PRIVATE)
-                                    AlarmSettingsScreen(
+                                    )
+                                    2 -> StatsScreen(gecmis = gecmis, yanlisSayisi = yanlisSorular.size)
+                                    3 -> SettingsScreen(
+                                        themeMode = themeMode,
+                                        onThemeChange = { newMode ->
+                                            themeMode = newMode
+                                            prefs.edit().putString("theme_mode", newMode).apply()
+                                        },
+                                        initialExamName = examName,
+                                        initialExamDay = examDay,
+                                        initialExamMonth = examMonth,
+                                        initialExamYear = examYear,
+                                        onSaveExamDate = { name, d, m, y ->
+                                            examName = name
+                                            examDay = d
+                                            examMonth = m
+                                            examYear = y
+                                            examSet = true
+                                            prefs.edit()
+                                                .putString("exam_name", name)
+                                                .putInt("exam_day", d)
+                                                .putInt("exam_month", m)
+                                                .putInt("exam_year", y)
+                                                .putBoolean("exam_set", true)
+                                                .apply()
+                                            Toast.makeText(context, "Sınav sayacı kaydedildi!", Toast.LENGTH_SHORT).show()
+                                        },
                                         initialEnabled = prefs.getBoolean("alarm_enabled", false),
                                         initialHour = prefs.getInt("alarm_hour", 9),
                                         initialMinute = prefs.getInt("alarm_minute", 0),
                                         initialCount = prefs.getInt("alarm_q_count", 5),
                                         currentVersion = currentVersion,
-                                        onSave = { en, h, m, c ->
+                                        onSaveAlarm = { en, h, m, c ->
                                             AlarmHelper.saveAndScheduleAlarm(context, en, h, m, c)
                                             Toast.makeText(context, "Bildirim ayarları kaydedildi!", Toast.LENGTH_SHORT).show()
                                         },
