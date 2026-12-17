@@ -293,14 +293,12 @@ class MainActivity : ComponentActivity() {
                                                 .apply()
                                             Toast.makeText(context, "Sınav sayacı kaydedildi!", Toast.LENGTH_SHORT).show()
                                         },
-                                        initialEnabled = prefs.getBoolean("alarm_enabled", false),
-                                        initialHour = prefs.getInt("alarm_hour", 9),
-                                        initialMinute = prefs.getInt("alarm_minute", 0),
+                                        initialSlots = AlarmHelper.getSlotConfigs(context),
                                         initialCount = prefs.getInt("alarm_q_count", 5),
                                         currentVersion = currentVersion,
-                                        onSaveAlarm = { en, h, m, c ->
+                                        onSaveAlarms = { slots, c ->
                                             AlarmHelper.saveAndScheduleAll(context, slots, c)
-                                            Toast.makeText(context, "Bildirim ayarları kaydedildi!", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "Sabah / Öğle / Akşam bildirimleri kaydedildi!", Toast.LENGTH_SHORT).show()
                                         },
                                         onCheckUpdate = {
                                             val url = "https://github.com/ozzasci/auzef-basucu/releases/latest"
