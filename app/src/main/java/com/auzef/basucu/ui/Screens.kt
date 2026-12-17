@@ -67,7 +67,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("AUZEF Başucu", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("AUZEF Tarih Asistanı", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(
                 "${timeFormat.format(Date(currentTime))}  •  ${dateFormat.format(Date(currentTime))}",
                 style = MaterialTheme.typography.titleSmall,
@@ -271,7 +271,7 @@ fun JsonManagerScreen(
 }
 
 @Composable
-fun StatsScreen(gecmis: List<TestGecmisiEntity>, yanlisSayisi: Int, yildizSayisi: Int) {
+fun StatsScreen(gecmis: List<TestGecmisiEntity>, yanlisSayisi: Int, yildizSayisi: Int, onClearHistory: () -> Unit, onClearWrong: () -> Unit, onClearStars: () -> Unit) {
     val toplamDogru = gecmis.sumOf { it.dogruSayisi }
     val toplamYanlis = gecmis.sumOf { it.yanlisSayisi }
     val toplamCozulen = toplamDogru + toplamYanlis
@@ -292,7 +292,37 @@ fun StatsScreen(gecmis: List<TestGecmisiEntity>, yanlisSayisi: Int, yildizSayisi
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Text("Detaylı statistikler", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            var showClearDialog by remember { mutableStateOf(false) }
+            if (showClearDialog) {
+                AlertDialog(
+                    onDismissRequest = { showClearDialog = false },
+                    title = { Text("Geçmişi Sıfırla") },
+                    text = { Text("Tüm test geçmişiniz silinecektir. Emin misiniz?") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            onClearHistory()
+                            showClearDialog = false
+                        }) { Text("Evet, Sıfırla", color = Color(0xFFC62828)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showClearDialog = false }) { Text("ptal") }
+                    }
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Detaylı statistikler", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                if (gecmis.isNotEmpty()) {
+                    TextButton(onClick = { showClearDialog = true }) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color(0xFFC62828))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Sıfırla", color = Color(0xFFC62828))
+                    }
+                }
+            }
             Spacer(Modifier.height(6.dp))
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -302,8 +332,70 @@ fun StatsScreen(gecmis: List<TestGecmisiEntity>, yanlisSayisi: Int, yildizSayisi
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                     )
                     Text("Toplam Çözülen: $toplamCozulen  |  Doğru: $toplamDogru  |  Yanlış: $toplamYanlis")
-                    Text("Tekrar Bekleyen Yanlışlar: $yanlisSayisi", color = Color(0xFFC62828))
-                    Text("Yıldızlı Favori Sorular: $yildizSayisi", color = Color(0xFFF9A825))
+                    var showClearWrongDialog by remember { mutableStateOf(false) }
+                    if (showClearWrongDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showClearWrongDialog = false },
+                            title = { Text("Yanlışları Temizle") },
+                            text = { Text("Yanlışlarım havuzundaki tüm sorular temizlenecektir. Emin misiniz?") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    onClearWrong()
+                                    showClearWrongDialog = false
+                                }) { Text("Evet, Temizle", color = Color(0xFFC62828)) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showClearWrongDialog = false }) { Text("ptal") }
+                            }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Tekrar Bekleyen Yanlışlar: $yanlisSayisi", color = Color(0xFFC62828))
+                        if (yanlisSayisi > 0) {
+                            TextButton(
+                                onClick = { showClearWrongDialog = true },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                            ) {
+                                Text("Temizle", color = Color(0xFFC62828))
+                            }
+                        }
+                    }
+                    var showClearStarsDialog by remember { mutableStateOf(false) }
+                    if (showClearStarsDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showClearStarsDialog = false },
+                            title = { Text("Yıldızlıları Temizle") },
+                            text = { Text("Tüm yıldızlı favori sorularınız temizlenecektir. Emin misiniz?") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    onClearStars()
+                                    showClearStarsDialog = false
+                                }) { Text("Evet, Temizle", color = Color(0xFFC62828)) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showClearStarsDialog = false }) { Text("ptal") }
+                            }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Yıldızlı Favori Sorular: $yildizSayisi", color = Color(0xFFF9A825))
+                        if (yildizSayisi > 0) {
+                            TextButton(
+                                onClick = { showClearStarsDialog = true },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                            ) {
+                                Text("Temizle", color = Color(0xFFC62828))
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -371,7 +463,9 @@ fun SettingsScreen(
     initialCount: Int,
     currentVersion: String,
     onSaveAlarms: (List<AlarmSlotConfig>, Int) -> Unit,
-    onCheckUpdate: () -> Unit
+    onCheckUpdate: () -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit
 ) {
     var examName by remember { mutableStateOf(initialExamName) }
     var examDay by remember { mutableStateOf(initialExamDay) }
@@ -528,6 +622,34 @@ fun SettingsScreen(
             }
         }
 
+                // 4.5 YEDEKLEME & GER YÜKLEME
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Yedekleme & Geri Yükleme", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "statistikleri, yıldızlı soruları ve tüm ayarları JSON olarak yedekleyip geri yükleyebilirsiniz.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                Button(
+                    onClick = onExportBackup,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Yedek Dışa Aktar (JSON)")
+                }
+                OutlinedButton(
+                    onClick = onImportBackup,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Yedekten Geri Yükle")
+                }
+            }
+        }
+
         // 5. LETŞM & WHATSAPP
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -596,7 +718,7 @@ fun SettingsScreen(
 
         // 8. TELF HAKKI
         Text(
-            "© 2026 AUZEF Başucu • Tüm hakları saklıdır.",
+            "© 2026 AUZEF Tarih Asistanı • Tüm hakları saklıdır.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.secondary,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp)

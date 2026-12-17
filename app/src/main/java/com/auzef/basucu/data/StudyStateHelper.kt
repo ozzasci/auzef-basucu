@@ -60,4 +60,11 @@ object StudyStateHelper {
             .remove(KEY_SAVED_SESSION)
             .apply()
     }
+
+    fun clearAllStars(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_STARS)
+            .apply()
+    }
 }

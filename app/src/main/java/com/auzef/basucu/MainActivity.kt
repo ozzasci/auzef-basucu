@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import com.auzef.basucu.alarm.AlarmHelper
 import com.auzef.basucu.data.*
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AlarmHelper.createNotificationChannel(this)
@@ -136,6 +138,52 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                                val exportBackupLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.CreateDocument("application/json")
+                ) { uri ->
+                    uri?.let {
+                        scope.launch {
+                            try {
+                                val json = BackupHelper.createBackupJson(context, dao)
+                                context.contentResolver.openOutputStream(it)?.bufferedWriter()?.use { w -> w.write(json) }
+                                Toast.makeText(context, "Yedek başarıyla dışa aktarıldı!", Toast.LENGTH_LONG).show()
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Yedekleme hatası: ${e.message}", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                }
+
+                val importBackupLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument()
+                ) { uri ->
+                    uri?.let {
+                        scope.launch {
+                            try {
+                                val json = context.contentResolver.openInputStream(it)?.bufferedReader()?.use { r -> r.readText() } ?: ""
+                                val res = BackupHelper.restoreFromBackupJson(context, dao, json)
+                                res.onSuccess { restored ->
+                                    themeMode = restored.themeMode
+                                    fontScale = restored.fontScale
+                                    soundEnabled = restored.soundEnabled
+                                    hapticEnabled = restored.hapticEnabled
+                                    examName = restored.examName
+                                    examDay = restored.examDay
+                                    examMonth = restored.examMonth
+                                    examYear = restored.examYear
+                                    examSet = restored.examSet
+                                    starredIds = restored.starredIds.toSet()
+                                    Toast.makeText(context, "Yedek başarıyla geri yüklendi!", Toast.LENGTH_LONG).show()
+                                }.onFailure { err ->
+                                    Toast.makeText(context, "Geri yükleme hatası: ${err.message}", Toast.LENGTH_LONG).show()
+                                }
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Dosya okunamadı: ${e.message}", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                }
+
                 val jsonPicker = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocument()
                 ) { uri ->
@@ -218,7 +266,16 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     } else {
-                        Scaffold(
+                                                Scaffold(
+                            topBar = {
+                                TopAppBar(
+                                    title = { Text("AUZEF Tarih Asistanı", fontWeight = FontWeight.Bold) },
+                                    colors = TopAppBarDefaults.topAppBarColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                )
+                            },
                             bottomBar = {
                                 NavigationBar {
                                     NavigationBarItem(
@@ -341,7 +398,28 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     )
-                                    2 -> StatsScreen(gecmis = gecmis, yanlisSayisi = yanlisSorular.size, yildizSayisi = starredIds.size)
+                                    2 -> StatsScreen(
+                                        gecmis = gecmis,
+                                        yanlisSayisi = yanlisSorular.size,
+                                        yildizSayisi = starredIds.size,
+                                        onClearHistory = {
+                                            scope.launch {
+                                                dao.clearTestGecmisi()
+                                                Toast.makeText(context, "Test geçmişi sıfırlandı.", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        onClearWrong = {
+                                            scope.launch {
+                                                dao.clearYanlislar()
+                                                Toast.makeText(context, "Yanlışlarım havuzu temizlendi.", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        onClearStars = {
+                                            StudyStateHelper.clearAllStars(context)
+                                            starredIds = emptySet()
+                                            Toast.makeText(context, "Yıldızlı sorular temizlendi.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    )
                                     3 -> SettingsScreen(
                                         themeMode = themeMode,
                                         onThemeChange = { newMode ->
@@ -396,6 +474,13 @@ class MainActivity : ComponentActivity() {
                                             } catch (e: Exception) {
                                                 Toast.makeText(context, "Bağlantı açılamadı: ${e.message}", Toast.LENGTH_SHORT).show()
                                             }
+                                        },
+                                        onExportBackup = {
+                                            exportBackupLauncher.launch("auzef_yedek.json")
+                                        },
+                                        onImportBackup = {
+                                            importBackupLauncher.launch(arrayOf("application/json", "*/*"))
+                                        }
                                         }
                                     )
                                 }
