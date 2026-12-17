@@ -12,17 +12,20 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.auzef.basucu.alarm.AlarmSlotConfig
 import com.auzef.basucu.data.PaketEntity
+import com.auzef.basucu.data.SavedQuizSession
 import com.auzef.basucu.data.SoruEntity
 import com.auzef.basucu.data.TestGecmisiEntity
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.*
-import kotlinx.coroutines.delay
 import java.util.concurrent.TimeUnit
 
 @Composable
@@ -36,25 +39,34 @@ fun HomeScreen(
     finalSayisi: Int,
     denemeSayisi: Int,
     yanlisSayisi: Int,
+    yildizSayisi: Int,
+    savedSession: SavedQuizSession?,
+    onResumeSession: () -> Unit,
+    onDiscardSession: () -> Unit,
     paketler: List<PaketEntity>,
     onStartKategori: (String) -> Unit,
     onStartPaket: (PaketEntity) -> Unit,
-    onStartYanlislar: () -> Unit
+    onStartYanlislar: () -> Unit,
+    onStartYildizlar: () -> Unit,
+    onSearchQuestions: (String) -> Unit
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale("tr")) }
+    val dateFormat = remember { SimpleDateFormat("dd MMMM yyyy, EEEE", Locale("tr")) }
+    var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            currentTime = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-                        val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale("tr")) }
-            val dateFormat = remember { SimpleDateFormat("dd MMMM yyyy, EEEE", Locale("tr")) }
-            var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
-            LaunchedEffect(Unit) {
-                while (true) {
-                    currentTime = System.currentTimeMillis()
-                    delay(1000L)
-                }
-            }
             Text("AUZEF Başucu", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(
                 "${timeFormat.format(Date(currentTime))}  •  ${dateFormat.format(Date(currentTime))}",
@@ -79,7 +91,7 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Event, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Icon(Icons.Default.DateRange, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         Spacer(Modifier.width(10.dp))
                         Text(
                             mesaj,
@@ -91,7 +103,47 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            if (savedSession != null) {
+                Spacer(Modifier.height(10.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF00897B).copy(alpha = 0.16f))
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Yarım Kalan Test: ${savedSession.baslik}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Soru ${savedSession.index + 1} / ${savedSession.soruIds.size} • D:${savedSession.dogruSayisi} Y:${savedSession.yanlisSayisi}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = onResumeSession) { Text("Devam Et") }
+                            TextButton(onClick = onDiscardSession) { Text("Sil") }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = { Text("Soru içinde ara (ör. Lozan, Kırım)") },
+                singleLine = true,
+                trailingIcon = {
+                    IconButton(onClick = {
+                        if (searchQuery.isNotBlank()) onSearchQuestions(searchQuery.trim())
+                    }) {
+                        Icon(Icons.Default.Search, contentDescription = "Ara")
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(10.dp))
             Text("Test Soru Sayısı", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -106,18 +158,11 @@ fun HomeScreen(
             Spacer(Modifier.height(4.dp))
         }
 
-        item {
-            KategoriKart("Vize Soruları", "$vizeSayisi soru hazır", Color(0xFF1565C0)) { onStartKategori("vize") }
-        }
-        item {
-            KategoriKart("Final Soruları", "$finalSayisi soru hazır", Color(0xFF2E7D32)) { onStartKategori("final") }
-        }
-        item {
-            KategoriKart("Deneme Soruları", "$denemeSayisi soru hazır", Color(0xFFEF6C00)) { onStartKategori("deneme") }
-        }
-        item {
-            KategoriKart("Yanlışlarım Havuzu", "$yanlisSayisi soru tekrar bekliyor", Color(0xFFC62828)) { onStartYanlislar() }
-        }
+        item { KategoriKart("Vize Soruları", "$vizeSayisi soru hazır", Color(0xFF1565C0)) { onStartKategori("vize") } }
+        item { KategoriKart("Final Soruları", "$finalSayisi soru hazır", Color(0xFF2E7D32)) { onStartKategori("final") } }
+        item { KategoriKart("Deneme Soruları", "$denemeSayisi soru hazır", Color(0xFFEF6C00)) { onStartKategori("deneme") } }
+        item { KategoriKart("Yanlışlarım Havuzu", "$yanlisSayisi soru tekrar bekliyor", Color(0xFFC62828)) { onStartYanlislar() } }
+        item { KategoriKart("Yıldızlı Sorularım", "$yildizSayisi favori soru", Color(0xFFF9A825)) { onStartYildizlar() } }
 
         if (paketler.isNotEmpty()) {
             item {
@@ -138,7 +183,7 @@ fun HomeScreen(
                             Text(paket.ders, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text("${paket.kategori.uppercase()} • ${paket.soruSayisi} soru", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                         }
-                        Icon(Icons.Default.PlayCircleOutline, contentDescription = "Başlat", tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Default.PlayArrow, contentDescription = "Başlat", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -154,7 +199,7 @@ fun KategoriKart(baslik: String, altBilgi: String, renk: Color, onClick: () -> U
         colors = CardDefaults.cardColors(containerColor = renk.copy(alpha = 0.14f))
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -194,7 +239,7 @@ fun JsonManagerScreen(
             onClick = { onPickJson(seciliKategori) },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Icon(Icons.Default.UploadFile, contentDescription = null)
+            Icon(Icons.Default.Add, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Seçili Kategoriye JSON Yükle")
         }
@@ -226,37 +271,81 @@ fun JsonManagerScreen(
 }
 
 @Composable
-fun StatsScreen(gecmis: List<TestGecmisiEntity>, yanlisSayisi: Int) {
+fun StatsScreen(gecmis: List<TestGecmisiEntity>, yanlisSayisi: Int, yildizSayisi: Int) {
     val toplamDogru = gecmis.sumOf { it.dogruSayisi }
     val toplamYanlis = gecmis.sumOf { it.yanlisSayisi }
     val toplamCozulen = toplamDogru + toplamYanlis
     val basari = if (toplamCozulen > 0) (toplamDogru * 100) / toplamCozulen else 0
     val sdf = remember { SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Detaylı statistikler", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
+    val dersBazli = remember(gecmis) {
+        gecmis.groupBy { it.ders }.map { (ders, list) ->
+            val d = list.sumOf { it.dogruSayisi }
+            val t = list.sumOf { it.toplamSoru }
+            val yuzde = if (t > 0) (d * 100) / t else 0
+            Triple(ders, d to t, yuzde)
+        }.sortedByDescending { it.third }
+    }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Genel Başarı: %$basari", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Toplam Çözülen: $toplamCozulen  |  Doğru: $toplamDogru  |  Yanlış: $toplamYanlis")
-                Text("Tekrar Bekleyen Yanlışlar: $yanlisSayisi", color = Color(0xFFC62828))
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Text("Detaylı statistikler", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Genel Başarı: %$basari", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    LinearProgressIndicator(
+                        progress = { (basari / 100f).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    )
+                    Text("Toplam Çözülen: $toplamCozulen  |  Doğru: $toplamDogru  |  Yanlış: $toplamYanlis")
+                    Text("Tekrar Bekleyen Yanlışlar: $yanlisSayisi", color = Color(0xFFC62828))
+                    Text("Yıldızlı Favori Sorular: $yildizSayisi", color = Color(0xFFF9A825))
+                }
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-        Text("Test Geçmişi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(gecmis, key = { it.id }) { item ->
+        if (dersBazli.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(6.dp))
+                Text("Ders Bazlı Başarı Barları", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            items(dersBazli) { (ders, dt, yuzde) ->
+                val barColor = when {
+                    yuzde >= 75 -> Color(0xFF2E7D32)
+                    yuzde >= 50 -> Color(0xFFEF6C00)
+                    else -> Color(0xFFC62828)
+                }
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text("${item.kategori.uppercase()} • ${item.ders}", fontWeight = FontWeight.Bold)
-                        Text("Doğru: ${item.dogruSayisi} / ${item.toplamSoru}  •  Yanlış: ${item.yanlisSayisi}")
-                        Text(sdf.format(Date(item.tarih)), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(ders, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text("%$yuzde (${dt.first}/${dt.second})", fontWeight = FontWeight.Bold, color = barColor)
+                        }
+                        LinearProgressIndicator(
+                            progress = { (yuzde / 100f).coerceIn(0f, 1f) },
+                            color = barColor,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
+                }
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(6.dp))
+            Text("Test Geçmişi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        }
+
+        items(gecmis, key = { it.id }) { item ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text("${item.kategori.uppercase()} • ${item.ders}", fontWeight = FontWeight.Bold)
+                    Text("Doğru: ${item.dogruSayisi} / ${item.toplamSoru}  •  Yanlış: ${item.yanlisSayisi}")
+                    Text(sdf.format(Date(item.tarih)), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                 }
             }
         }
@@ -267,17 +356,21 @@ fun StatsScreen(gecmis: List<TestGecmisiEntity>, yanlisSayisi: Int) {
 fun SettingsScreen(
     themeMode: String,
     onThemeChange: (String) -> Unit,
+    fontScale: String,
+    onFontScaleChange: (String) -> Unit,
+    soundEnabled: Boolean,
+    onSoundChange: (Boolean) -> Unit,
+    hapticEnabled: Boolean,
+    onHapticChange: (Boolean) -> Unit,
     initialExamName: String,
     initialExamDay: Int,
     initialExamMonth: Int,
     initialExamYear: Int,
     onSaveExamDate: (String, Int, Int, Int) -> Unit,
-    initialEnabled: Boolean,
-    initialHour: Int,
-    initialMinute: Int,
+    initialSlots: List<AlarmSlotConfig>,
     initialCount: Int,
     currentVersion: String,
-    onSaveAlarm: (Boolean, Int, Int, Int) -> Unit,
+    onSaveAlarms: (List<AlarmSlotConfig>, Int) -> Unit,
     onCheckUpdate: () -> Unit
 ) {
     var examName by remember { mutableStateOf(initialExamName) }
@@ -285,10 +378,15 @@ fun SettingsScreen(
     var examMonth by remember { mutableStateOf(initialExamMonth) }
     var examYear by remember { mutableStateOf(initialExamYear) }
 
-    var enabled by remember { mutableStateOf(initialEnabled) }
-    var hour by remember { mutableStateOf(initialHour) }
-    var minute by remember { mutableStateOf(initialMinute) }
+    var slots by remember { mutableStateOf(initialSlots) }
     var count by remember { mutableStateOf(initialCount) }
+
+    val ctx = LocalContext.current
+    fun openUrl(url: String) {
+        try {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {}
+    }
 
     Column(
         modifier = Modifier
@@ -299,18 +397,37 @@ fun SettingsScreen(
     ) {
         Text("Ayarlar", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-        // 1. TEMA SEÇM
+        // 1. TEMA, YAZI BOYUTU, SES VE TTREŞM
         Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Görünüm & Tema", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Görünüm, Yazı & Geri Bildirim", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Tema", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("system" to "Sistem", "light" to "Açık", "dark" to "Koyu").forEach { (key, label) ->
-                        FilterChip(
-                            selected = themeMode == key,
-                            onClick = { onThemeChange(key) },
-                            label = { Text(label) }
-                        )
+                        FilterChip(selected = themeMode == key, onClick = { onThemeChange(key) }, label = { Text(label) })
                     }
+                }
+                Text("Soru Yazı Boyutu", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("small" to "Küçük", "normal" to "Normal", "large" to "Büyük").forEach { (key, label) ->
+                        FilterChip(selected = fontScale == key, onClick = { onFontScaleChange(key) }, label = { Text(label) })
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Ses Efektleri", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = soundEnabled, onCheckedChange = onSoundChange)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Hafif Titreşim (Haptic)", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = hapticEnabled, onCheckedChange = onHapticChange)
                 }
             }
         }
@@ -345,25 +462,41 @@ fun SettingsScreen(
             }
         }
 
-        // 3. GÜNLÜK BLDRMLER
+        // 3. SABAH / ÖLE / AKŞAM BLDRMLER
         Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Günlük Test Bildirimi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Switch(checked = enabled, onCheckedChange = { enabled = it })
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Günlük Test Bildirimleri (Sabah / Öğle / Akşam)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+                slots.forEachIndexed { i, slot ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("${slot.label}: %02d:%02d".format(slot.hour, slot.minute), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Switch(
+                                checked = slot.enabled,
+                                onCheckedChange = { checked ->
+                                    slots = slots.toMutableList().also { it[i] = slot.copy(enabled = checked) }
+                                }
+                            )
+                        }
+                        if (slot.enabled) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = {
+                                    slots = slots.toMutableList().also { it[i] = slot.copy(hour = (slot.hour + 1) % 24) }
+                                }) { Text("Saat +1") }
+                                OutlinedButton(onClick = {
+                                    slots = slots.toMutableList().also { it[i] = slot.copy(minute = (slot.minute + 15) % 60) }
+                                }) { Text("Dakika +15") }
+                            }
+                        }
+                    }
+                    if (i < slots.lastIndex) HorizontalDivider()
                 }
 
-                Text("Bildirim Saati: %02d:%02d".format(hour, minute), style = MaterialTheme.typography.bodyLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { hour = (hour + 1) % 24 }) { Text("Saat +1") }
-                    OutlinedButton(onClick = { minute = (minute + 15) % 60 }) { Text("Dakika +15") }
-                }
-
-                Text("Testte Sorulacak Soru Sayısı: $count", style = MaterialTheme.typography.bodyLarge)
+                Text("Bildirimde Sorulacak Soru Sayısı: $count", style = MaterialTheme.typography.bodyLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(5, 10, 15, 20).forEach { n ->
                         FilterChip(selected = count == n, onClick = { count = n }, label = { Text("$n Soru") })
@@ -371,15 +504,15 @@ fun SettingsScreen(
                 }
 
                 Button(
-                    onClick = { onSaveAlarm(enabled, hour, minute, count) },
+                    onClick = { onSaveAlarms(slots, count) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Bildirim Ayarlarını Kaydet")
+                    Text("Tüm Bildirim Saatlerini Kaydet")
                 }
             }
         }
 
-                // 4. SÜRÜM & GÜNCELLEME
+        // 4. SÜRÜM & GÜNCELLEME
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Uygulama Hakkında", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -388,7 +521,7 @@ fun SettingsScreen(
                     onClick = onCheckUpdate,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Default.SystemUpdate, contentDescription = null)
+                    Icon(Icons.Default.Refresh, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Güncellemeleri Denetle")
                 }
@@ -396,13 +529,6 @@ fun SettingsScreen(
         }
 
         // 5. LETŞM & WHATSAPP
-        val ctx = LocalContext.current
-        fun openUrl(url: String) {
-            try {
-                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            } catch (_: Exception) {}
-        }
-
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("letişim", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -482,20 +608,40 @@ fun SettingsScreen(
 fun QuizScreen(
     baslik: String,
     sorular: List<SoruEntity>,
+    initialIndex: Int = 0,
+    initialDogru: Int = 0,
+    initialYanlis: Int = 0,
+    fontScale: String = "normal",
+    starredIds: Set<Long>,
+    onToggleStar: (Long) -> Unit,
+    onProgressSave: (index: Int, dogru: Int, yanlis: Int) -> Unit,
     onAnswer: (SoruEntity, Boolean) -> Unit,
     onFinish: (dogru: Int, yanlis: Int) -> Unit,
     onExit: () -> Unit
 ) {
-    var index by remember { mutableStateOf(0) }
+    var index by remember { mutableStateOf(initialIndex.coerceIn(0, (sorular.size - 1).coerceAtLeast(0))) }
     var secilen by remember { mutableStateOf<String?>(null) }
-    var dogruSayisi by remember { mutableStateOf(0) }
-    var yanlisSayisi by remember { mutableStateOf(0) }
+    var dogruSayisi by remember { mutableStateOf(initialDogru) }
+    var yanlisSayisi by remember { mutableStateOf(initialYanlis) }
 
     val soru = sorular.getOrNull(index) ?: return
     val scrollState = rememberScrollState()
+    val isStarred = soru.id in starredIds
+
+    val qFontSize = when (fontScale) {
+        "small" -> 15.sp
+        "large" -> 21.sp
+        else -> 18.sp
+    }
+    val oFontSize = when (fontScale) {
+        "small" -> 13.sp
+        "large" -> 18.sp
+        else -> 15.sp
+    }
 
     LaunchedEffect(index) {
         scrollState.scrollTo(0)
+        onProgressSave(index, dogruSayisi, yanlisSayisi)
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -507,8 +653,16 @@ fun QuizScreen(
             Text(
                 "$baslik (${index + 1}/${sorular.size})",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
             )
+            IconButton(onClick = { onToggleStar(soru.id) }) {
+                Icon(
+                    imageVector = Icons.Default.Star,
+                    contentDescription = "Yıldızla",
+                    tint = if (isStarred) Color(0xFFF9A825) else MaterialTheme.colorScheme.outline
+                )
+            }
             TextButton(onClick = onExit) { Text("Çık") }
         }
 
@@ -533,7 +687,8 @@ fun QuizScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         soru.soruMetni,
-                        style = MaterialTheme.typography.bodyLarge,
+                        fontSize = qFontSize,
+                        lineHeight = (qFontSize.value + 6).sp,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -566,7 +721,12 @@ fun QuizScreen(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     colors = CardDefaults.cardColors(containerColor = renk)
                 ) {
-                    Text("$harf) $metin", modifier = Modifier.padding(14.dp))
+                    Text(
+                        "$harf) $metin",
+                        fontSize = oFontSize,
+                        lineHeight = (oFontSize.value + 5).sp,
+                        modifier = Modifier.padding(14.dp)
+                    )
                 }
             }
 
@@ -600,6 +760,24 @@ fun QuizScreen(
     }
 }
 
+@Composable
+private fun LinkRow(title: String, url: String, onOpen: (String) -> Unit) {
+    TextButton(
+        onClick = { onOpen(url) },
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Icon(Icons.Default.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
 fun hesaplaKalanGun(gun: Int, ay: Int, yil: Int): Long {
     val bugun = Calendar.getInstance().apply {
         set(Calendar.HOUR_OF_DAY, 0)
@@ -618,21 +796,4 @@ fun hesaplaKalanGun(gun: Int, ay: Int, yil: Int): Long {
     }
     val diff = hedef.timeInMillis - bugun.timeInMillis
     return TimeUnit.MILLISECONDS.toDays(diff)
-}
-@Composable
-private fun LinkRow(title: String, url: String, onOpen: (String) -> Unit) {
-    TextButton(
-        onClick = { onOpen(url) },
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
-            Icon(Icons.Default.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
-        }
-    }
 }

@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
             notifTrigger.value++
         }
     }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AlarmHelper.createNotificationChannel(this)
@@ -57,6 +58,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var themeMode by remember { mutableStateOf(prefs.getString("theme_mode", "system") ?: "system") }
+            var fontScale by remember { mutableStateOf(prefs.getString("font_scale", "normal") ?: "normal") }
+            var soundEnabled by remember { mutableStateOf(prefs.getBoolean("sound_enabled", true)) }
+            var hapticEnabled by remember { mutableStateOf(prefs.getBoolean("haptic_enabled", true)) }
+
             val isDark = when (themeMode) {
                 "dark" -> true
                 "light" -> false
@@ -79,9 +84,15 @@ class MainActivity : ComponentActivity() {
                 var examYear by remember { mutableStateOf(prefs.getInt("exam_year", 2027)) }
                 var examSet by remember { mutableStateOf(prefs.getBoolean("exam_set", false)) }
 
+                var starredIds by remember { mutableStateOf(StudyStateHelper.getStarredIds(context)) }
+                var savedSession by remember { mutableStateOf(StudyStateHelper.loadSession(context)) }
+
                 var aktifQuizBaslik by remember { mutableStateOf<String?>(null) }
                 var aktifQuizSorular by remember { mutableStateOf<List<SoruEntity>>(emptyList()) }
                 var aktifQuizKategori by remember { mutableStateOf("deneme") }
+                var aktifQuizStartIndex by remember { mutableStateOf(0) }
+                var aktifQuizStartDogru by remember { mutableStateOf(0) }
+                var aktifQuizStartYanlis by remember { mutableStateOf(0) }
 
                 val toplamSoru by dao.observeToplamSoruSayisi().collectAsState(initial = 0)
                 val vizeSayisi by dao.observeKategoriSoruSayisi("vize").collectAsState(initial = 0)
@@ -95,6 +106,15 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.RequestPermission()
                 ) {}
 
+                fun startQuiz(baslik: String, kategori: String, liste: List<SoruEntity>, startIndex: Int = 0, startD: Int = 0, startY: Int = 0) {
+                    aktifQuizBaslik = baslik
+                    aktifQuizKategori = kategori
+                    aktifQuizSorular = liste
+                    aktifQuizStartIndex = startIndex
+                    aktifQuizStartDogru = startD
+                    aktifQuizStartYanlis = startY
+                }
+
                 LaunchedEffect(Unit) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -102,9 +122,7 @@ class MainActivity : ComponentActivity() {
                     if (fromNotif) {
                         val liste = dao.getRandomSorular(notifQCount)
                         if (liste.isNotEmpty()) {
-                            aktifQuizBaslik = "Günlük Mini Test"
-                            aktifQuizKategori = "bildirim"
-                            aktifQuizSorular = liste
+                            startQuiz("Günlük Mini Test", "bildirim", liste)
                         }
                     }
                 }
@@ -113,9 +131,7 @@ class MainActivity : ComponentActivity() {
                     if (notifTrigger.value > 0) {
                         val liste = dao.getRandomSorular(notifCountState.value)
                         if (liste.isNotEmpty()) {
-                            aktifQuizBaslik = "Günlük Mini Test"
-                            aktifQuizKategori = "bildirim"
-                            aktifQuizSorular = liste
+                            startQuiz("Günlük Mini Test", "bildirim", liste)
                         }
                     }
                 }
@@ -145,13 +161,42 @@ class MainActivity : ComponentActivity() {
                         QuizScreen(
                             baslik = aktifQuizBaslik!!,
                             sorular = aktifQuizSorular,
+                            initialIndex = aktifQuizStartIndex,
+                            initialDogru = aktifQuizStartDogru,
+                            initialYanlis = aktifQuizStartYanlis,
+                            fontScale = fontScale,
+                            starredIds = starredIds,
+                            onToggleStar = { id ->
+                                starredIds = StudyStateHelper.toggleStar(context, id)
+                            },
+                            onProgressSave = { idx, d, y ->
+                                val session = SavedQuizSession(
+                                    baslik = aktifQuizBaslik ?: "Test",
+                                    kategori = aktifQuizKategori,
+                                    index = idx,
+                                    dogruSayisi = d,
+                                    yanlisSayisi = y,
+                                    soruIds = aktifQuizSorular.map { it.id }
+                                )
+                                StudyStateHelper.saveSession(context, session)
+                                savedSession = session
+                            },
                             onAnswer = { soru, dogruMu ->
                                 scope.launch {
-                                    if (dogruMu) dao.isaretleDogru(soru.id) else dao.isaretleYanlis(soru.id)
+                                    if (dogruMu) {
+                                        SoundHelper.playCorrect(context, soundEnabled, hapticEnabled)
+                                        dao.isaretleDogru(soru.id)
+                                    } else {
+                                        SoundHelper.playWrong(context, soundEnabled, hapticEnabled)
+                                        dao.isaretleYanlis(soru.id)
+                                    }
                                 }
                             },
                             onFinish = { dogru, yanlis ->
                                 scope.launch {
+                                    StudyStateHelper.clearSession(context)
+                                    savedSession = null
+                                    SoundHelper.playFinish(context, soundEnabled, hapticEnabled)
                                     dao.insertTestGecmisi(
                                         TestGecmisiEntity(
                                             kategori = aktifQuizKategori,
@@ -185,13 +230,13 @@ class MainActivity : ComponentActivity() {
                                     NavigationBarItem(
                                         selected = aktifSekme == 1,
                                         onClick = { aktifSekme = 1 },
-                                        icon = { Icon(Icons.Default.UploadFile, contentDescription = null) },
+                                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
                                         label = { Text("JSON") }
                                     )
                                     NavigationBarItem(
                                         selected = aktifSekme == 2,
                                         onClick = { aktifSekme = 2 },
-                                        icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
+                                        icon = { Icon(Icons.Default.List, contentDescription = null) },
                                         label = { Text("statistik") }
                                     )
                                     NavigationBarItem(
@@ -215,41 +260,70 @@ class MainActivity : ComponentActivity() {
                                         finalSayisi = finalSayisi,
                                         denemeSayisi = denemeSayisi,
                                         yanlisSayisi = yanlisSorular.size,
+                                        yildizSayisi = starredIds.size,
+                                        savedSession = savedSession,
+                                        onResumeSession = {
+                                            val s = savedSession ?: return@HomeScreen
+                                            scope.launch {
+                                                val allMap = (dao.getSorularByKategori("vize") + dao.getSorularByKategori("final") + dao.getSorularByKategori("deneme")).associateBy { it.id }
+                                                val restored = s.soruIds.mapNotNull { allMap[it] }
+                                                if (restored.isNotEmpty()) {
+                                                    startQuiz(s.baslik, s.kategori, restored, s.index, s.dogruSayisi, s.yanlisSayisi)
+                                                } else {
+                                                    StudyStateHelper.clearSession(context)
+                                                    savedSession = null
+                                                    Toast.makeText(context, "Kayıtlı sorular artık mevcut değil.", Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        },
+                                        onDiscardSession = {
+                                            StudyStateHelper.clearSession(context)
+                                            savedSession = null
+                                        },
                                         paketler = paketler,
                                         onStartKategori = { kat ->
                                             scope.launch {
                                                 val liste = dao.getSorularByKategori(kat).let { if (seciliSoruLimiti > 0) it.shuffled().take(seciliSoruLimiti) else it }
-                                                if (liste.isEmpty()) {
-                                                    Toast.makeText(context, "Bu kategoride henüz soru yok.", Toast.LENGTH_SHORT).show()
-                                                } else {
-                                                    aktifQuizBaslik = "${kat.uppercase()} Testi"
-                                                    aktifQuizKategori = kat
-                                                    aktifQuizSorular = liste
-                                                }
+                                                if (liste.isEmpty()) Toast.makeText(context, "Bu kategoride henüz soru yok.", Toast.LENGTH_SHORT).show()
+                                                else startQuiz("${kat.uppercase()} Testi", kat, liste)
                                             }
                                         },
                                         onStartPaket = { paket ->
                                             scope.launch {
                                                 val liste = dao.getSorularByPaket(paket.id).let { if (seciliSoruLimiti > 0) it.shuffled().take(seciliSoruLimiti) else it }
-                                                if (liste.isEmpty()) {
-                                                    Toast.makeText(context, "Bu pakette soru bulunamadı.", Toast.LENGTH_SHORT).show()
-                                                } else {
-                                                    aktifQuizBaslik = paket.ders
-                                                    aktifQuizKategori = paket.kategori
-                                                    aktifQuizSorular = liste
-                                                }
+                                                if (liste.isEmpty()) Toast.makeText(context, "Bu pakette soru bulunamadı.", Toast.LENGTH_SHORT).show()
+                                                else startQuiz(paket.ders, paket.kategori, liste)
                                             }
                                         },
                                         onStartYanlislar = {
                                             scope.launch {
                                                 val liste = dao.getYanlisSorular().let { if (seciliSoruLimiti > 0) it.shuffled().take(seciliSoruLimiti) else it }
-                                                if (liste.isEmpty()) {
-                                                    Toast.makeText(context, "Tekrar bekleyen yanlış soru yok.", Toast.LENGTH_SHORT).show()
+                                                if (liste.isEmpty()) Toast.makeText(context, "Tekrar bekleyen yanlış soru yok.", Toast.LENGTH_SHORT).show()
+                                                else startQuiz("Yanlışlarım", "yanlislar", liste)
+                                            }
+                                        },
+                                        onStartYildizlar = {
+                                            scope.launch {
+                                                val ids = starredIds
+                                                if (ids.isEmpty()) {
+                                                    Toast.makeText(context, "Henüz yıldızlı soru eklemedin.", Toast.LENGTH_SHORT).show()
                                                 } else {
-                                                    aktifQuizBaslik = "Yanlışlarım"
-                                                    aktifQuizKategori = "yanlislar"
-                                                    aktifQuizSorular = liste
+                                                    val all = dao.getSorularByKategori("vize") + dao.getSorularByKategori("final") + dao.getSorularByKategori("deneme")
+                                                    val liste = all.filter { it.id in ids }.let { if (seciliSoruLimiti > 0) it.shuffled().take(seciliSoruLimiti) else it }
+                                                    if (liste.isEmpty()) Toast.makeText(context, "Yıldızlı sorular bulunamadı.", Toast.LENGTH_SHORT).show()
+                                                    else startQuiz("Yıldızlı Sorularım", "yildizlar", liste)
                                                 }
+                                            }
+                                        },
+                                        onSearchQuestions = { q ->
+                                            scope.launch {
+                                                val lower = q.lowercase()
+                                                val all = dao.getSorularByKategori("vize") + dao.getSorularByKategori("final") + dao.getSorularByKategori("deneme")
+                                                val liste = all.filter {
+                                                    it.soruMetni.lowercase().contains(lower) || it.ders.lowercase().contains(lower)
+                                                }.let { if (seciliSoruLimiti > 0) it.take(seciliSoruLimiti) else it }
+                                                if (liste.isEmpty()) Toast.makeText(context, "\"$q\" için soru bulunamadı.", Toast.LENGTH_SHORT).show()
+                                                else startQuiz("Arama: $q", "arama", liste)
                                             }
                                         }
                                     )
@@ -267,12 +341,27 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     )
-                                    2 -> StatsScreen(gecmis = gecmis, yanlisSayisi = yanlisSorular.size)
+                                    2 -> StatsScreen(gecmis = gecmis, yanlisSayisi = yanlisSorular.size, yildizSayisi = starredIds.size)
                                     3 -> SettingsScreen(
                                         themeMode = themeMode,
                                         onThemeChange = { newMode ->
                                             themeMode = newMode
                                             prefs.edit().putString("theme_mode", newMode).apply()
+                                        },
+                                        fontScale = fontScale,
+                                        onFontScaleChange = { newScale ->
+                                            fontScale = newScale
+                                            prefs.edit().putString("font_scale", newScale).apply()
+                                        },
+                                        soundEnabled = soundEnabled,
+                                        onSoundChange = { newVal ->
+                                            soundEnabled = newVal
+                                            prefs.edit().putBoolean("sound_enabled", newVal).apply()
+                                        },
+                                        hapticEnabled = hapticEnabled,
+                                        onHapticChange = { newVal ->
+                                            hapticEnabled = newVal
+                                            prefs.edit().putBoolean("haptic_enabled", newVal).apply()
                                         },
                                         initialExamName = examName,
                                         initialExamDay = examDay,
