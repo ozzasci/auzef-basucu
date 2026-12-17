@@ -1030,8 +1030,8 @@ fun QuizScreen(
     onProgressSave: (index: Int, dogru: Int, yanlis: Int) -> Unit,
     onAnswer: (SoruEntity, Boolean) -> Unit,
     onFinish: (dogru: Int, yanlis: Int, yanlisListesi: List<Pair<SoruEntity, String>>) -> Unit,
-    onExit: () -> Unit
-) {
+    onExit: () -> Unit,
+    shuffleOptions: Boolean = false) {
     var index by remember { mutableStateOf(initialIndex.coerceIn(0, (sorular.size - 1).coerceAtLeast(0))) }
     var secilen by remember { mutableStateOf<String?>(null) }
     var dogruSayisi by remember { mutableStateOf(initialDogru) }
