@@ -737,7 +737,6 @@ fun SettingsScreen(
     onPaletteChange: (String) -> Unit = {},
     onThemeChange: (String) -> Unit,
     fontScale: String,
-    shuffleOptions: Boolean = false,
     onFontScaleChange: (String) -> Unit,
     soundEnabled: Boolean,
     onSoundChange: (Boolean) -> Unit,

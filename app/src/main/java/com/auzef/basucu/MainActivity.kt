@@ -634,8 +634,7 @@ class MainActivity : ComponentActivity() {
                                             prefs.edit().putString("theme_mode", newMode).apply()
                                         },
                                         fontScale = fontScale,
-                            shuffleOptions = shuffleOptions,
-                                        onFontScaleChange = { newScale ->
+                            onFontScaleChange = { newScale ->
                                             fontScale = newScale
                                             prefs.edit().putString("font_scale", newScale).apply()
                                         },
