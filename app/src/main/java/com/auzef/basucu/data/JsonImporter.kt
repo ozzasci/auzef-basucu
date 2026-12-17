@@ -1,8 +1,11 @@
-﻿package com.auzef.basucu.data
+package com.auzef.basucu.data
 
 import com.google.gson.Gson
+import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
+import com.google.gson.reflect.TypeToken
 
+// 1. Format: Tek paket ({ "ders": "...", "sorular": [...] })
 data class JsonPaket(
     @SerializedName("ders") val ders: String? = "Genel Ders",
     @SerializedName("kategori") val kategori: String? = "deneme",
@@ -17,58 +20,144 @@ data class JsonSoru(
     @SerializedName("aciklama") val aciklama: String? = ""
 )
 
+// 2. Format: Düz dizi ([{ "courseId": "...", "question": "...", "options": [...], "answer": "..." }])
+data class FlatJsonSoru(
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("courseId") val courseId: String? = null,
+    @SerializedName("unit") val unit: Int? = null,
+    @SerializedName("question") val question: String? = null,
+    @SerializedName("options") val options: List<String>? = null,
+    @SerializedName("answer") val answer: String? = null,
+    @SerializedName("explanation") val explanation: String? = null
+)
+
 object JsonImporter {
     private val gson = Gson()
 
+    private fun normalizeKategori(raw: String?): String {
+        return (raw ?: "deneme").trim().lowercase().let {
+            when {
+                it.contains("vize") -> "vize"
+                it.contains("final") -> "final"
+                else -> "deneme"
+            }
+        }
+    }
+
+    private fun formatDersAdi(courseId: String?): String {
+        return when (courseId?.trim()?.lowercase()) {
+            "gayrimuslimler_20yy" -> "20. Yüzyılda Gayrimüslimler"
+            "osmanli_1789_1908" -> "Osmanlı Tarihi (1789-1908)"
+            "osmanli_iktisat" -> "Osmanlı ktisat Tarihi"
+            "osmanli_teskilat_kultur" -> "Osmanlı Teşkilat ve Kültür"
+            "somurgecilik_tarihi" -> "Sömürgecilik Tarihi"
+            "osmanli_diplomasi" -> "Osmanlı Diplomasi Tarihi"
+            else -> courseId?.replace("_", " ")?.replaceFirstChar { it.uppercase() } ?: "Genel Ders"
+        }
+    }
+
     /**
-     * JSON metnini okur ve tüm soruları eksiksiz olarak veritabanına kaydeder.
+     * Hem tek paketli JSON hem de birleşik düz dizi JSON formatını destekler.
+     * Tüm soruları eksiksiz olarak veritabanına kaydeder.
      */
     suspend fun importFromJson(dao: AuzefDao, jsonText: String, varsayilanKategori: String? = null): Result<Int> {
         return try {
-            val paket = gson.fromJson(jsonText, JsonPaket::class.java)
-            if (paket == null || paket.sorular.isEmpty()) {
-                return Result.failure(IllegalArgumentException("JSON içinde soru bulunamadı."))
-            }
+            val trimmed = jsonText.trim()
+            val root = JsonParser.parseString(trimmed)
+            val kategori = normalizeKategori(varsayilanKategori)
 
-            val kategori = (varsayilanKategori ?: paket.kategori ?: "deneme")
-                .trim()
-                .lowercase()
-                .let {
-                    when {
-                        it.contains("vize") -> "vize"
-                        it.contains("final") -> "final"
-                        else -> "deneme"
-                    }
+            if (root.isJsonArray) {
+                val type = object : TypeToken<List<FlatJsonSoru>>() {}.type
+                val list: List<FlatJsonSoru> = gson.fromJson(trimmed, type) ?: emptyList()
+                if (list.isEmpty()) {
+                    return Result.failure(IllegalArgumentException("JSON dizisi boş."))
                 }
 
-            val paketId = dao.insertPaket(
-                PaketEntity(
-                    ders = paket.ders?.trim().takeUnless { it.isNullOrEmpty() } ?: "Genel Ders",
-                    kategori = kategori,
-                    donem = paket.donem?.trim().takeUnless { it.isNullOrEmpty() } ?: "Genel",
-                    soruSayisi = paket.sorular.size
-                )
-            )
+                // Derslere göre grupla (her ders ayrı paket olarak görünsün ve ayrı silinebilsin)
+                val gruplar = list.groupBy { formatDersAdi(it.courseId) }
+                var toplamYuklenen = 0
 
-            val entityList = paket.sorular.map { s ->
-                SoruEntity(
-                    paketId = paketId,
-                    ders = paket.ders?.trim().takeUnless { it.isNullOrEmpty() } ?: "Genel Ders",
-                    kategori = kategori,
-                    donem = paket.donem?.trim().takeUnless { it.isNullOrEmpty() } ?: "Genel",
-                    soruMetni = s.soru?.trim() ?: "",
-                    secenekA = s.secenekler?.get("A") ?: "",
-                    secenekB = s.secenekler?.get("B") ?: "",
-                    secenekC = s.secenekler?.get("C") ?: "",
-                    secenekD = s.secenekler?.get("D") ?: "",
-                    secenekE = s.secenekler?.get("E") ?: "",
-                    dogruCevap = s.dogruCevap?.trim()?.uppercase() ?: "A",
-                    aciklama = s.aciklama?.trim() ?: ""
+                for ((dersAdi, sorular) in gruplar) {
+                    val paketId = dao.insertPaket(
+                        PaketEntity(
+                            ders = dersAdi,
+                            kategori = kategori,
+                            donem = "Birleşik Paket",
+                            soruSayisi = sorular.size
+                        )
+                    )
+
+                    val harfler = listOf("A", "B", "C", "D", "E")
+                    val entityList = sorular.map { s ->
+                        val opts = s.options ?: emptyList()
+                        val dogruMetin = s.answer?.trim() ?: ""
+                        val dogruIndex = opts.indexOfFirst { it.trim() == dogruMetin }
+                        val dogruHarf = when {
+                            dogruIndex in harfler.indices -> harfler[dogruIndex]
+                            dogruMetin.length == 1 && dogruMetin.uppercase() in harfler -> dogruMetin.uppercase()
+                            else -> "A"
+                        }
+
+                        SoruEntity(
+                            paketId = paketId,
+                            ders = dersAdi,
+                            kategori = kategori,
+                            donem = s.unit?.let { "Ünite $it" } ?: "Genel",
+                            soruMetni = s.question?.trim() ?: "",
+                            secenekA = opts.getOrNull(0)?.trim() ?: "",
+                            secenekB = opts.getOrNull(1)?.trim() ?: "",
+                            secenekC = opts.getOrNull(2)?.trim() ?: "",
+                            secenekD = opts.getOrNull(3)?.trim() ?: "",
+                            secenekE = opts.getOrNull(4)?.trim() ?: "",
+                            dogruCevap = dogruHarf,
+                            aciklama = s.explanation?.trim() ?: ""
+                        )
+                    }
+
+                    dao.insertSorular(entityList)
+                    toplamYuklenen += entityList.size
+                }
+
+                Result.success(toplamYuklenen)
+            } else {
+                val paket = gson.fromJson(trimmed, JsonPaket::class.java)
+                if (paket == null || paket.sorular.isEmpty()) {
+                    return Result.failure(IllegalArgumentException("JSON içinde soru bulunamadı."))
+                }
+
+                val seciliKategori = normalizeKategori(varsayilanKategori ?: paket.kategori)
+                val dersAdi = paket.ders?.trim().takeUnless { it.isNullOrEmpty() } ?: "Genel Ders"
+                val donemAdi = paket.donem?.trim().takeUnless { it.isNullOrEmpty() } ?: "Genel"
+
+                val paketId = dao.insertPaket(
+                    PaketEntity(
+                        ders = dersAdi,
+                        kategori = seciliKategori,
+                        donem = donemAdi,
+                        soruSayisi = paket.sorular.size
+                    )
                 )
+
+                val entityList = paket.sorular.map { s ->
+                    SoruEntity(
+                        paketId = paketId,
+                        ders = dersAdi,
+                        kategori = seciliKategori,
+                        donem = donemAdi,
+                        soruMetni = s.soru?.trim() ?: "",
+                        secenekA = s.secenekler?.get("A") ?: "",
+                        secenekB = s.secenekler?.get("B") ?: "",
+                        secenekC = s.secenekler?.get("C") ?: "",
+                        secenekD = s.secenekler?.get("D") ?: "",
+                        secenekE = s.secenekler?.get("E") ?: "",
+                        dogruCevap = s.dogruCevap?.trim()?.uppercase() ?: "A",
+                        aciklama = s.aciklama?.trim() ?: ""
+                    )
+                }
+
+                dao.insertSorular(entityList)
+                Result.success(entityList.size)
             }
-
-            dao.insertSorular(entityList)
-            Result.success(entityList.size)
         } catch (e: Exception) {
             Result.failure(e)
         }
