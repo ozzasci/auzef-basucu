@@ -56,6 +56,30 @@ interface AuzefDao {
 
     @Query("SELECT * FROM test_gecmisi ORDER BY tarih DESC")
     fun observeTestGecmisi(): Flow<List<TestGecmisiEntity>>
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSoru(soru: SoruEntity): Long
+
+    @Query("SELECT * FROM sorular WHERE donem = 'Manuel' ORDER BY id DESC")
+    fun observeManuelSorular(): kotlinx.coroutines.flow.Flow<List<SoruEntity>>
+
+    @Update
+    suspend fun updateSoru(soru: SoruEntity)
+
+    @Query("DELETE FROM sorular WHERE id = :id")
+    suspend fun deleteSoruById(id: Long)
+
+    @Query("DELETE FROM test_gecmisi")
+    suspend fun clearTestGecmisi()
+
+    @Query("UPDATE sorular SET yanlisSayisi = 0, sonYanlisMi = 0")
+    suspend fun clearYanlislar()
+
+    @Query("SELECT * FROM test_gecmisi ORDER BY tarih DESC")
+    suspend fun getAllTestGecmisiList(): List<TestGecmisiEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAllTestGecmisi(list: List<TestGecmisiEntity>)
+
 }
 
 @Database(
@@ -82,25 +106,4 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
     }
-
-    @Query("SELECT * FROM sorular WHERE donem = 'Manuel' ORDER BY id DESC")
-    fun observeManuelSorular(): kotlinx.coroutines.flow.Flow<List<SoruEntity>>
-
-    @Update
-    suspend fun updateSoru(soru: SoruEntity)
-
-    @Query("DELETE FROM sorular WHERE id = :id")
-    suspend fun deleteSoruById(id: Long)
-
-    @Query("DELETE FROM test_gecmisi")
-    suspend fun clearTestGecmisi()
-
-    @Query("UPDATE sorular SET yanlisSayisi = 0, sonYanlisMi = 0")
-    suspend fun clearYanlislar()
-
-    @Query("SELECT * FROM test_gecmisi ORDER BY tarih DESC")
-    suspend fun getAllTestGecmisiList(): List<TestGecmisiEntity>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAllTestGecmisi(list: List<TestGecmisiEntity>)
 }
