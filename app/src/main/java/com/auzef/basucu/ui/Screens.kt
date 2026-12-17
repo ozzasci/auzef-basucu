@@ -1,5 +1,7 @@
 package com.auzef.basucu.ui
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,6 +12,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -19,6 +22,7 @@ import com.auzef.basucu.data.SoruEntity
 import com.auzef.basucu.data.TestGecmisiEntity
 import java.text.SimpleDateFormat
 import java.util.*
+import kotlinx.coroutines.delay
 import java.util.concurrent.TimeUnit
 
 @Composable
@@ -42,7 +46,22 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
+                        val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale("tr")) }
+            val dateFormat = remember { SimpleDateFormat("dd MMMM yyyy, EEEE", Locale("tr")) }
+            var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    currentTime = System.currentTimeMillis()
+                    delay(1000L)
+                }
+            }
             Text("AUZEF Başucu", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(
+                "${timeFormat.format(Date(currentTime))}  •  ${dateFormat.format(Date(currentTime))}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
             Text("Toplam yüklü soru: $toplamSoru", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
 
             if (sinavKalanGun != null) {
@@ -360,7 +379,7 @@ fun SettingsScreen(
             }
         }
 
-        // 4. SÜRÜM & GÜNCELLEME
+                // 4. SÜRÜM & GÜNCELLEME
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Uygulama Hakkında", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -375,6 +394,87 @@ fun SettingsScreen(
                 }
             }
         }
+
+        // 5. LETŞM & WHATSAPP
+        val ctx = LocalContext.current
+        fun openUrl(url: String) {
+            try {
+                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (_: Exception) {}
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("letişim", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Button(
+                    onClick = { openUrl("https://wa.me/905309082276") },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366), contentColor = Color.White)
+                ) {
+                    Icon(Icons.Default.Chat, contentDescription = "WhatsApp")
+                    Spacer(Modifier.width(8.dp))
+                    Text("WhatsApp: 0530 908 22 76")
+                }
+            }
+        }
+
+        // 6. SOSYAL MEDYA
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Sosyal Medya", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { openUrl("https://wa.me/905309082276") }, modifier = Modifier.weight(1f)) { Text("WhatsApp") }
+                    OutlinedButton(onClick = { openUrl("https://t.me/") }, modifier = Modifier.weight(1f)) { Text("Telegram") }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { openUrl("https://www.instagram.com/") }, modifier = Modifier.weight(1f)) { Text("Instagram") }
+                    OutlinedButton(onClick = { openUrl("https://www.threads.net/") }, modifier = Modifier.weight(1f)) { Text("Threads") }
+                }
+            }
+        }
+
+        // 7. AUZEF VE FAYDALI LNKLER
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("AUZEF ve Faydalı Linkler", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+                Text("AUZEF", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                LinkRow("AUZEF Ana Sayfa", "https://auzef.istanbul.edu.tr", ::openUrl)
+                LinkRow("AKSS Giriş", "https://aksis.istanbul.edu.tr", ::openUrl)
+                LinkRow("AUZEF Çözüm Merkezi", "https://auzefcozum.istanbul.edu.tr", ::openUrl)
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                Text("Devlet", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                LinkRow("e-Devlet Kapısı", "https://www.turkiye.gov.tr", ::openUrl)
+                LinkRow("CMER", "https://www.cimer.gov.tr", ::openUrl)
+                LinkRow("Resmî Gazete", "https://www.resmigazete.gov.tr", ::openUrl)
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                Text("Sağlık", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                LinkRow("MHRS (Randevu)", "https://www.mhrs.gov.tr", ::openUrl)
+                LinkRow("e-Nabız", "https://enabiz.gov.tr", ::openUrl)
+                LinkRow("T.C. Sağlık Bakanlığı", "https://www.saglik.gov.tr", ::openUrl)
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                Text("Medya", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                LinkRow("TRT Haber", "https://www.trthaber.com", ::openUrl)
+                LinkRow("Anadolu Ajansı", "https://www.aa.com.tr", ::openUrl)
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                Text("Tarih", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                LinkRow("TDV slam Ansiklopedisi", "https://islamansiklopedisi.org.tr", ::openUrl)
+                LinkRow("Türk Tarih Kurumu", "https://www.ttk.gov.tr", ::openUrl)
+                LinkRow("Devlet Arşivleri Başkanlığı", "https://www.devletarsivleri.gov.tr", ::openUrl)
+            }
+        }
+
+        // 8. TELF HAKKI
+        Text(
+            "© 2026 AUZEF Başucu • Tüm hakları saklıdır.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp)
+        )
     }
 }
 
@@ -518,4 +618,21 @@ fun hesaplaKalanGun(gun: Int, ay: Int, yil: Int): Long {
     }
     val diff = hedef.timeInMillis - bugun.timeInMillis
     return TimeUnit.MILLISECONDS.toDays(diff)
+}
+@Composable
+private fun LinkRow(title: String, url: String, onOpen: (String) -> Unit) {
+    TextButton(
+        onClick = { onOpen(url) },
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+        }
+    }
 }
