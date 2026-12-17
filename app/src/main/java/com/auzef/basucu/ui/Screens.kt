@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.auzef.basucu.alarm.AlarmSlotConfig
+import com.auzef.basucu.data.DailyGoalState
 import com.auzef.basucu.data.PaketEntity
 import com.auzef.basucu.data.SavedQuizSession
 import com.auzef.basucu.data.SoruEntity
@@ -33,6 +34,8 @@ fun HomeScreen(
     toplamSoru: Int,
     seciliSoruLimiti: Int,
     onSoruLimitiDegistir: (Int) -> Unit,
+    sinavModuAktif: Boolean,
+    onSinavModuDegistir: (Boolean) -> Unit,
     sinavAdi: String,
     sinavKalanGun: Long?,
     vizeSayisi: Int,
@@ -48,7 +51,9 @@ fun HomeScreen(
     onStartPaket: (PaketEntity) -> Unit,
     onStartYanlislar: () -> Unit,
     onStartYildizlar: () -> Unit,
-    onSearchQuestions: (String) -> Unit
+    onSearchQuestions: (String) -> Unit,
+    dailyGoal: DailyGoalState,
+    onChangeDailyTarget: (Int) -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
     val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale("tr")) }
@@ -99,6 +104,51 @@ fun HomeScreen(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
+                    }
+                }
+            }
+
+                        // Günlük Soru Hedefi ve Streak Sayacı
+            Spacer(Modifier.height(10.dp))
+            val goalReached = dailyGoal.todayCount >= dailyGoal.dailyTarget
+            val goalColor = if (goalReached) Color(0xFF2E7D32) else MaterialTheme.colorScheme.primary
+            val progress = (dailyGoal.todayCount.toFloat() / dailyGoal.dailyTarget.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = goalColor.copy(alpha = 0.12f))
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (goalReached) "Günlük hedef tamamlandı!" else "Günlük Hedef: ${dailyGoal.todayCount} / ${dailyGoal.dailyTarget}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = goalColor
+                        )
+                        Text(
+                            "🔥 ${dailyGoal.streakDays} Gün Seri",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFEF6C00)
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        color = goalColor,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(10, 20, 30, 50).forEach { target ->
+                            FilterChip(
+                                selected = dailyGoal.dailyTarget == target,
+                                onClick = { onChangeDailyTarget(target) },
+                                label = { Text("$target") }
+                            )
+                        }
                     }
                 }
             }
@@ -154,6 +204,18 @@ fun HomeScreen(
                         label = { Text(etiket) }
                     )
                 }
+            }
+                        Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Süreli Sınav Modu", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Text("Soru başı 1,5 dk • Süre bitince otomatik kapanır", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                }
+                Switch(checked = sinavModuAktif, onCheckedChange = onSinavModuDegistir)
             }
             Spacer(Modifier.height(4.dp))
         }
@@ -216,7 +278,23 @@ fun KategoriKart(baslik: String, altBilgi: String, renk: Color, onClick: () -> U
 fun JsonManagerScreen(
     paketler: List<PaketEntity>,
     onPickJson: (String) -> Unit,
-    onDeletePaket: (Long) -> Unit
+    onDeletePaket: (Long) -> Unit,
+    manuelSorular: List<SoruEntity>,
+    onUpdateManualQuestion: (SoruEntity) -> Unit,
+    onDeleteManualQuestion: (Long) -> Unit,
+    onAddManualQuestion: (
+        kategori: String,
+        ders: String,
+        donem: String,
+        soruMetni: String,
+        a: String,
+        b: String,
+        c: String,
+        d: String,
+        e: String,
+        dogru: String,
+        aciklama: String
+    ) -> Unit
 ) {
     var seciliKategori by remember { mutableStateOf("vize") }
 
@@ -242,6 +320,164 @@ fun JsonManagerScreen(
             Icon(Icons.Default.Add, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Seçili Kategoriye JSON Yükle")
+        }
+
+                var showManualForm by remember { mutableStateOf(false) }
+        var mDers by remember { mutableStateOf("") }
+        var mDonem by remember { mutableStateOf("Manuel") }
+        var mSoru by remember { mutableStateOf("") }
+        var mA by remember { mutableStateOf("") }
+        var mB by remember { mutableStateOf("") }
+        var mC by remember { mutableStateOf("") }
+        var mD by remember { mutableStateOf("") }
+        var mE by remember { mutableStateOf("") }
+        var mDogru by remember { mutableStateOf("A") }
+        var mAciklama by remember { mutableStateOf("") }
+
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { showManualForm = !showManualForm },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(if (showManualForm) Icons.Default.Close else Icons.Default.Edit, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(if (showManualForm) "Manuel Formu Gizle" else "Manuel Soru Ekle (Form)")
+        }
+
+        if (showManualForm) {
+            Spacer(Modifier.height(8.dp))
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Yeni Soru Ekle (${seciliKategori.uppercase()})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = mDers, onValueChange = { mDers = it }, label = { Text("Ders Adı (ör. Osmanlı Tarihi)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = mDonem, onValueChange = { mDonem = it }, label = { Text("Dönem (opsiyonel)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = mSoru, onValueChange = { mSoru = it }, label = { Text("Soru Metni *") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = mA, onValueChange = { mA = it }, label = { Text("A Şıkkı *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = mB, onValueChange = { mB = it }, label = { Text("B Şıkkı *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = mC, onValueChange = { mC = it }, label = { Text("C Şıkkı *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = mD, onValueChange = { mD = it }, label = { Text("D Şıkkı *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = mE, onValueChange = { mE = it }, label = { Text("E Şıkkı (opsiyonel)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+                    Text("Doğru Cevap:", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("A", "B", "C", "D", "E").forEach { harf ->
+                            FilterChip(selected = mDogru == harf, onClick = { mDogru = harf }, label = { Text(harf) })
+                        }
+                    }
+
+                    OutlinedTextField(value = mAciklama, onValueChange = { mAciklama = it }, label = { Text("Açıklama / Not (opsiyonel)") }, modifier = Modifier.fillMaxWidth())
+
+                    Button(
+                        onClick = {
+                            if (mSoru.isNotBlank() && mA.isNotBlank() && mB.isNotBlank() && mC.isNotBlank() && mD.isNotBlank()) {
+                                onAddManualQuestion(seciliKategori, mDers, mDonem, mSoru, mA, mB, mC, mD, mE, mDogru, mAciklama)
+                                mSoru = ""; mA = ""; mB = ""; mC = ""; mD = ""; mE = ""; mAciklama = ""
+                                showManualForm = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = mSoru.isNotBlank() && mA.isNotBlank() && mB.isNotBlank() && mC.isNotBlank() && mD.isNotBlank()
+                    ) {
+                        Text("Soruyu Havuza Kaydet")
+                    }
+                }
+            }
+        }
+
+                var editingSoru by remember { mutableStateOf<SoruEntity?>(null) }
+
+        if (editingSoru != null) {
+            val s = editingSoru!!
+            var eDers by remember(s.id) { mutableStateOf(s.ders) }
+            var eSoru by remember(s.id) { mutableStateOf(s.soruMetni) }
+            var eA by remember(s.id) { mutableStateOf(s.secenekA) }
+            var eB by remember(s.id) { mutableStateOf(s.secenekB) }
+            var eC by remember(s.id) { mutableStateOf(s.secenekC) }
+            var eD by remember(s.id) { mutableStateOf(s.secenekD) }
+            var eE by remember(s.id) { mutableStateOf(s.secenekE) }
+            var eDogru by remember(s.id) { mutableStateOf(s.dogruCevap) }
+            var eAciklama by remember(s.id) { mutableStateOf(s.aciklama) }
+
+            AlertDialog(
+                onDismissRequest = { editingSoru = null },
+                title = { Text("Soruyu Düzenle") },
+                text = {
+                    Column(
+                        modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OutlinedTextField(value = eDers, onValueChange = { eDers = it }, label = { Text("Ders") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = eSoru, onValueChange = { eSoru = it }, label = { Text("Soru Metni") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = eA, onValueChange = { eA = it }, label = { Text("A") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = eB, onValueChange = { eB = it }, label = { Text("B") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = eC, onValueChange = { eC = it }, label = { Text("C") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = eD, onValueChange = { eD = it }, label = { Text("D") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = eE, onValueChange = { eE = it }, label = { Text("E (opsiyonel)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Text("Doğru Cevap:", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("A", "B", "C", "D", "E").forEach { harf ->
+                                FilterChip(selected = eDogru == harf, onClick = { eDogru = harf }, label = { Text(harf) })
+                            }
+                        }
+                        OutlinedTextField(value = eAciklama, onValueChange = { eAciklama = it }, label = { Text("Açıklama / Not") }, modifier = Modifier.fillMaxWidth())
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (eSoru.isNotBlank() && eA.isNotBlank() && eB.isNotBlank() && eC.isNotBlank() && eD.isNotBlank()) {
+                            onUpdateManualQuestion(
+                                s.copy(
+                                    ders = eDers.trim().ifBlank { s.ders },
+                                    soruMetni = eSoru.trim(),
+                                    secenekA = eA.trim(),
+                                    secenekB = eB.trim(),
+                                    secenekC = eC.trim(),
+                                    secenekD = eD.trim(),
+                                    secenekE = eE.trim(),
+                                    dogruCevap = eDogru,
+                                    aciklama = eAciklama.trim()
+                                )
+                            )
+                            editingSoru = null
+                        }
+                    }) { Text("Kaydet") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { editingSoru = null }) { Text("ptal") }
+                }
+            )
+        }
+
+        if (manuelSorular.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            Text("Manuel Eklenen Sorular (${manuelSorular.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            manuelSorular.forEach { mSoru ->
+                Card(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("${mSoru.ders} • ${mSoru.kategori.uppercase()} • Cevap: ${mSoru.dogruCevap}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            Text(mSoru.soruMetni, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                        }
+                        IconButton(onClick = { editingSoru = mSoru }) {
+                            Icon(Icons.Default.Edit, contentDescription = "Düzenle", tint = MaterialTheme.colorScheme.primary)
+                        }
+                        IconButton(onClick = { onDeleteManualQuestion(mSoru.id) }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Sil", tint = Color(0xFFC62828))
+                        }
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(16.dp))
@@ -276,6 +512,8 @@ fun StatsScreen(gecmis: List<TestGecmisiEntity>, yanlisSayisi: Int, yildizSayisi
     val toplamYanlis = gecmis.sumOf { it.yanlisSayisi }
     val toplamCozulen = toplamDogru + toplamYanlis
     val basari = if (toplamCozulen > 0) (toplamDogru * 100) / toplamCozulen else 0
+    val genelNet = (toplamDogru - (toplamYanlis / 4.0)).coerceAtLeast(0.0)
+    val genelPuan = if (toplamCozulen > 0) (genelNet / toplamCozulen) * 100.0 else 0.0
     val sdf = remember { SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()) }
 
     val dersBazli = remember(gecmis) {
@@ -327,11 +565,24 @@ fun StatsScreen(gecmis: List<TestGecmisiEntity>, yanlisSayisi: Int, yildizSayisi
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Genel Başarı: %$basari", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    LinearProgressIndicator(
+                            if (timeLimitSeconds > 0) {
+            val dk = kalanSaniye / 60
+            val sn = kalanSaniye % 60
+            val timerColor = if (kalanSaniye <= 300) Color(0xFFC62828) else MaterialTheme.colorScheme.primary
+            Text(
+                "Kalan Süre: %02d:%02d".format(dk, sn),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = timerColor,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
+        LinearProgressIndicator(
                         progress = { (basari / 100f).coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                     )
                     Text("Toplam Çözülen: $toplamCozulen  |  Doğru: $toplamDogru  |  Yanlış: $toplamYanlis")
+                    Text("Net (4Y 1D): %.2f  •  Tahmini Puan: %.1f".format(genelNet, genelPuan), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                     var showClearWrongDialog by remember { mutableStateOf(false) }
                     if (showClearWrongDialog) {
                         AlertDialog(
@@ -417,7 +668,19 @@ fun StatsScreen(gecmis: List<TestGecmisiEntity>, yanlisSayisi: Int, yildizSayisi
                             Text(ders, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             Text("%$yuzde (${dt.first}/${dt.second})", fontWeight = FontWeight.Bold, color = barColor)
                         }
-                        LinearProgressIndicator(
+                                if (timeLimitSeconds > 0) {
+            val dk = kalanSaniye / 60
+            val sn = kalanSaniye % 60
+            val timerColor = if (kalanSaniye <= 300) Color(0xFFC62828) else MaterialTheme.colorScheme.primary
+            Text(
+                "Kalan Süre: %02d:%02d".format(dk, sn),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = timerColor,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
+        LinearProgressIndicator(
                             progress = { (yuzde / 100f).coerceIn(0f, 1f) },
                             color = barColor,
                             modifier = Modifier.fillMaxWidth()
@@ -436,7 +699,10 @@ fun StatsScreen(gecmis: List<TestGecmisiEntity>, yanlisSayisi: Int, yildizSayisi
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text("${item.kategori.uppercase()} • ${item.ders}", fontWeight = FontWeight.Bold)
+                    val itemNet = (item.dogruSayisi - (item.yanlisSayisi / 4.0)).coerceAtLeast(0.0)
+                    val itemPuan = if (item.toplamSoru > 0) (itemNet / item.toplamSoru) * 100.0 else 0.0
                     Text("Doğru: ${item.dogruSayisi} / ${item.toplamSoru}  •  Yanlış: ${item.yanlisSayisi}")
+                    Text("Net: %.2f  •  Puan: %.1f".format(itemNet, itemPuan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     Text(sdf.format(Date(item.tarih)), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                 }
             }
@@ -734,21 +1000,35 @@ fun QuizScreen(
     initialDogru: Int = 0,
     initialYanlis: Int = 0,
     fontScale: String = "normal",
+    timeLimitSeconds: Int = 0,
     starredIds: Set<Long>,
     onToggleStar: (Long) -> Unit,
     onProgressSave: (index: Int, dogru: Int, yanlis: Int) -> Unit,
     onAnswer: (SoruEntity, Boolean) -> Unit,
-    onFinish: (dogru: Int, yanlis: Int) -> Unit,
+    onFinish: (dogru: Int, yanlis: Int, yanlisListesi: List<Pair<SoruEntity, String>>) -> Unit,
     onExit: () -> Unit
 ) {
     var index by remember { mutableStateOf(initialIndex.coerceIn(0, (sorular.size - 1).coerceAtLeast(0))) }
     var secilen by remember { mutableStateOf<String?>(null) }
     var dogruSayisi by remember { mutableStateOf(initialDogru) }
     var yanlisSayisi by remember { mutableStateOf(initialYanlis) }
+    val buTestYanlislari = remember { mutableStateListOf<Pair<SoruEntity, String>>() }
 
-    val soru = sorular.getOrNull(index) ?: return
+        val soru = sorular.getOrNull(index) ?: return
     val scrollState = rememberScrollState()
     val isStarred = soru.id in starredIds
+    val qCtx = LocalContext.current
+    var kalanSaniye by remember(timeLimitSeconds) { mutableStateOf(timeLimitSeconds) }
+
+    LaunchedEffect(timeLimitSeconds) {
+        if (timeLimitSeconds > 0) {
+            while (kalanSaniye > 0) {
+                delay(1000L)
+                kalanSaniye--
+            }
+            onFinish(dogruSayisi, yanlisSayisi, buTestYanlislari.toList())
+        }
+    }
 
     val qFontSize = when (fontScale) {
         "small" -> 15.sp
@@ -778,6 +1058,9 @@ fun QuizScreen(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
+            IconButton(onClick = { shareSoru(qCtx, soru) }) {
+                Icon(Icons.Default.Share, contentDescription = "Paylaş", tint = MaterialTheme.colorScheme.primary)
+            }
             IconButton(onClick = { onToggleStar(soru.id) }) {
                 Icon(
                     imageVector = Icons.Default.Star,
@@ -788,6 +1071,18 @@ fun QuizScreen(
             TextButton(onClick = onExit) { Text("Çık") }
         }
 
+                if (timeLimitSeconds > 0) {
+            val dk = kalanSaniye / 60
+            val sn = kalanSaniye % 60
+            val timerColor = if (kalanSaniye <= 300) Color(0xFFC62828) else MaterialTheme.colorScheme.primary
+            Text(
+                "Kalan Süre: %02d:%02d".format(dk, sn),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = timerColor,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
         LinearProgressIndicator(
             progress = { (index + 1).toFloat() / sorular.size.toFloat() },
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
@@ -836,7 +1131,7 @@ fun QuizScreen(
                         if (secilen == null) {
                             secilen = harf
                             val dogruMu = harf == soru.dogruCevap
-                            if (dogruMu) dogruSayisi++ else yanlisSayisi++
+                            if (dogruMu) dogruSayisi++ else { yanlisSayisi++; buTestYanlislari.add(soru to harf) }
                             onAnswer(soru, dogruMu)
                         }
                     },
@@ -871,7 +1166,7 @@ fun QuizScreen(
                         index++
                         secilen = null
                     } else {
-                        onFinish(dogruSayisi, yanlisSayisi)
+                        onFinish(dogruSayisi, yanlisSayisi, buTestYanlislari.toList())
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -918,4 +1213,152 @@ fun hesaplaKalanGun(gun: Int, ay: Int, yil: Int): Long {
     }
     val diff = hedef.timeInMillis - bugun.timeInMillis
     return TimeUnit.MILLISECONDS.toDays(diff)
+}
+
+fun shareSoru(context: android.content.Context, soru: SoruEntity) {
+    val sb = StringBuilder()
+    sb.appendLine("📚 AUZEF Tarih Asistanı - Soru")
+    sb.appendLine("(${soru.ders} • ${soru.donem})")
+    sb.appendLine()
+    sb.appendLine(soru.soruMetni)
+    sb.appendLine()
+    if (soru.secenekA.isNotBlank()) sb.appendLine("A) ${soru.secenekA}")
+    if (soru.secenekB.isNotBlank()) sb.appendLine("B) ${soru.secenekB}")
+    if (soru.secenekC.isNotBlank()) sb.appendLine("C) ${soru.secenekC}")
+    if (soru.secenekD.isNotBlank()) sb.appendLine("D) ${soru.secenekD}")
+    if (soru.secenekE.isNotBlank()) sb.appendLine("E) ${soru.secenekE}")
+    val sendIntent = Intent().apply {
+        action = Intent.ACTION_SEND
+        putExtra(Intent.EXTRA_TEXT, sb.toString().trim())
+        type = "text/plain"
+    }
+    try {
+        context.startActivity(Intent.createChooser(sendIntent, "Soruyu Paylaş (WhatsApp / Telegram)"))
+    } catch (_: Exception) {}
+}
+@Composable
+fun QuizResultScreen(
+    baslik: String,
+    toplamSoru: Int,
+    dogru: Int,
+    yanlis: Int,
+    yanlisListesi: List<Pair<SoruEntity, String>>,
+    onRetryWrongs: () -> Unit,
+    onGoStats: () -> Unit,
+    onGoHome: () -> Unit
+) {
+    val ctx = LocalContext.current
+    val net = (dogru - (yanlis / 4.0)).coerceAtLeast(0.0)
+    val puan = if (toplamSoru > 0) (net / toplamSoru) * 100.0 else 0.0
+    val basariRenk = when {
+        puan >= 70 -> Color(0xFF2E7D32)
+        puan >= 50 -> Color(0xFFEF6C00)
+        else -> Color(0xFFC62828)
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("Test Sonuç Özeti", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(baslik, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+            Spacer(Modifier.height(8.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = basariRenk.copy(alpha = 0.14f))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Tahmini Puan: %.1f".format(puan),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = basariRenk
+                    )
+                    Text(
+                        "Net (4Y 1D): %.2f  •  Doğru: $dogru  •  Yanlış: $yanlis  •  Toplam: $toplamSoru".format(net),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            if (yanlisListesi.isNotEmpty()) {
+                Button(
+                    onClick = onRetryWrongs,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828), contentColor = Color.White)
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Sadece Bu Testteki Yanlışları Çöz (${yanlisListesi.size})")
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onGoStats, modifier = Modifier.weight(1f)) { Text("statistikler") }
+                OutlinedButton(onClick = onGoHome, modifier = Modifier.weight(1f)) { Text("Ana Sayfa") }
+            }
+        }
+
+        if (yanlisListesi.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Yanlış Yaptığın Sorular (${yanlisListesi.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            items(yanlisListesi) { (soru, verilenCevap) ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "${soru.ders} • ${soru.donem}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = { shareSoru(ctx, soru) }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Default.Share, contentDescription = "Soruyu Paylaş", tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        Text(soru.soruMetni, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text(
+                            "Senin Cevabın: $verilenCevap   •   Doğru Cevap: ${soru.dogruCevap}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF2E7D32)
+                        )
+                        if (soru.aciklama.isNotBlank()) {
+                            Text(
+                                "Not: ${soru.aciklama}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        "Tebrikler! Bu testte hiç yanlış yapmadın. 🎉",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF2E7D32),
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            }
+        }
+    }
 }

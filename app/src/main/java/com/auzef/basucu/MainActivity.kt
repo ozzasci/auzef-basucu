@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
                 var aktifSekme by remember { mutableStateOf(0) }
                 var bekleyenKategori by remember { mutableStateOf("vize") }
                 var seciliSoruLimiti by remember { mutableStateOf(20) }
+                var sinavModuAktif by remember { mutableStateOf(false) }
 
                 var examName by remember { mutableStateOf(prefs.getString("exam_name", "AUZEF Final") ?: "AUZEF Final") }
                 var examDay by remember { mutableStateOf(prefs.getInt("exam_day", 10)) }
@@ -88,6 +89,7 @@ class MainActivity : ComponentActivity() {
 
                 var starredIds by remember { mutableStateOf(StudyStateHelper.getStarredIds(context)) }
                 var savedSession by remember { mutableStateOf(StudyStateHelper.loadSession(context)) }
+                var dailyGoal by remember { mutableStateOf(DailyGoalHelper.getState(context)) }
 
                 var aktifQuizBaslik by remember { mutableStateOf<String?>(null) }
                 var aktifQuizSorular by remember { mutableStateOf<List<SoruEntity>>(emptyList()) }
@@ -95,6 +97,12 @@ class MainActivity : ComponentActivity() {
                 var aktifQuizStartIndex by remember { mutableStateOf(0) }
                 var aktifQuizStartDogru by remember { mutableStateOf(0) }
                 var aktifQuizStartYanlis by remember { mutableStateOf(0) }
+                var showResultScreen by remember { mutableStateOf(false) }
+                var resultBaslik by remember { mutableStateOf("") }
+                var resultToplam by remember { mutableStateOf(0) }
+                var resultDogru by remember { mutableStateOf(0) }
+                var resultYanlis by remember { mutableStateOf(0) }
+                var resultYanlisList by remember { mutableStateOf<List<Pair<SoruEntity, String>>>(emptyList()) }
 
                 val toplamSoru by dao.observeToplamSoruSayisi().collectAsState(initial = 0)
                 val vizeSayisi by dao.observeKategoriSoruSayisi("vize").collectAsState(initial = 0)
@@ -103,6 +111,7 @@ class MainActivity : ComponentActivity() {
                 val yanlisSorular by dao.observeYanlisSorular().collectAsState(initial = emptyList())
                 val paketler by dao.getAllPaketler().collectAsState(initial = emptyList())
                 val gecmis by dao.observeTestGecmisi().collectAsState(initial = emptyList())
+                val manuelSorular by dao.observeManuelSorular().collectAsState(initial = emptyList())
 
                 val notifPermissionLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
@@ -205,7 +214,30 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    if (aktifQuizSorular.isNotEmpty() && aktifQuizBaslik != null) {
+                    if (showResultScreen) {
+                        QuizResultScreen(
+                            baslik = resultBaslik,
+                            toplamSoru = resultToplam,
+                            dogru = resultDogru,
+                            yanlis = resultYanlis,
+                            yanlisListesi = resultYanlisList,
+                            onRetryWrongs = {
+                                val retryList = resultYanlisList.map { it.first }
+                                showResultScreen = false
+                                if (retryList.isNotEmpty()) {
+                                    startQuiz("Yanlış Tekrarı", "yanlislar", retryList)
+                                }
+                            },
+                            onGoStats = {
+                                showResultScreen = false
+                                aktifSekme = 2
+                            },
+                            onGoHome = {
+                                showResultScreen = false
+                                aktifSekme = 0
+                            }
+                        )
+                    } else if (aktifQuizSorular.isNotEmpty() && aktifQuizBaslik != null) {
                         QuizScreen(
                             baslik = aktifQuizBaslik!!,
                             sorular = aktifQuizSorular,
@@ -213,6 +245,7 @@ class MainActivity : ComponentActivity() {
                             initialDogru = aktifQuizStartDogru,
                             initialYanlis = aktifQuizStartYanlis,
                             fontScale = fontScale,
+                            timeLimitSeconds = if (sinavModuAktif) aktifQuizSorular.size * 90 else 0,
                             starredIds = starredIds,
                             onToggleStar = { id ->
                                 starredIds = StudyStateHelper.toggleStar(context, id)
@@ -230,6 +263,7 @@ class MainActivity : ComponentActivity() {
                                 savedSession = session
                             },
                             onAnswer = { soru, dogruMu ->
+                                dailyGoal = DailyGoalHelper.recordQuestionAnswered(context)
                                 scope.launch {
                                     if (dogruMu) {
                                         SoundHelper.playCorrect(context, soundEnabled, hapticEnabled)
@@ -240,7 +274,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
-                            onFinish = { dogru, yanlis ->
+                                                        onFinish = { dogru, yanlis, yanlisListesi ->
                                 scope.launch {
                                     StudyStateHelper.clearSession(context)
                                     savedSession = null
@@ -254,10 +288,14 @@ class MainActivity : ComponentActivity() {
                                             yanlisSayisi = yanlis
                                         )
                                     )
-                                    Toast.makeText(context, "Test bitti! Doğru: $dogru, Yanlış: $yanlis", Toast.LENGTH_LONG).show()
+                                    resultBaslik = aktifQuizBaslik ?: "Test"
+                                    resultToplam = aktifQuizSorular.size
+                                    resultDogru = dogru
+                                    resultYanlis = yanlis
+                                    resultYanlisList = yanlisListesi
                                     aktifQuizSorular = emptyList()
                                     aktifQuizBaslik = null
-                                    aktifSekme = 2
+                                    showResultScreen = true
                                 }
                             },
                             onExit = {
@@ -311,6 +349,8 @@ class MainActivity : ComponentActivity() {
                                         toplamSoru = toplamSoru,
                                         seciliSoruLimiti = seciliSoruLimiti,
                                         onSoruLimitiDegistir = { seciliSoruLimiti = it },
+                                        sinavModuAktif = sinavModuAktif,
+                                        onSinavModuDegistir = { sinavModuAktif = it },
                                         sinavAdi = examName,
                                         sinavKalanGun = if (examSet) hesaplaKalanGun(examDay, examMonth, examYear) else null,
                                         vizeSayisi = vizeSayisi,
@@ -372,6 +412,10 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                         },
+                                        dailyGoal = dailyGoal,
+                                        onChangeDailyTarget = { newTarget ->
+                                            dailyGoal = DailyGoalHelper.setTarget(context, newTarget)
+                                        },
                                         onSearchQuestions = { q ->
                                             scope.launch {
                                                 val lower = q.lowercase()
@@ -395,6 +439,42 @@ class MainActivity : ComponentActivity() {
                                                 dao.deleteSorularByPaket(id)
                                                 dao.deletePaket(id)
                                                 Toast.makeText(context, "Paket silindi.", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        manuelSorular = manuelSorular,
+                                        onUpdateManualQuestion = { guncelSoru ->
+                                            scope.launch {
+                                                dao.updateSoru(guncelSoru)
+                                                Toast.makeText(context, "Soru güncellendi!", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        onDeleteManualQuestion = { soruId ->
+                                            scope.launch {
+                                                dao.deleteSoruById(soruId)
+                                                Toast.makeText(context, "Soru silindi.", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        onAddManualQuestion = { kat, ders, donem, soru, a, b, c, d, e, dogru, aciklama ->
+                                            scope.launch {
+                                                val res = ManualQuestionHelper.addManualQuestion(
+                                                    dao = dao,
+                                                    kategori = kat,
+                                                    ders = ders,
+                                                    donem = donem,
+                                                    soruMetni = soru,
+                                                    secenekA = a,
+                                                    secenekB = b,
+                                                    secenekC = c,
+                                                    secenekD = d,
+                                                    secenekE = e,
+                                                    dogruCevap = dogru,
+                                                    aciklama = aciklama
+                                                )
+                                                res.onSuccess {
+                                                    Toast.makeText(context, "Soru havuza eklendi!", Toast.LENGTH_SHORT).show()
+                                                }.onFailure { err ->
+                                                    Toast.makeText(context, "Eklenemedi: ${err.message}", Toast.LENGTH_LONG).show()
+                                                }
                                             }
                                         }
                                     )
@@ -427,6 +507,7 @@ class MainActivity : ComponentActivity() {
                                             prefs.edit().putString("theme_mode", newMode).apply()
                                         },
                                         fontScale = fontScale,
+                            timeLimitSeconds = if (sinavModuAktif) aktifQuizSorular.size * 90 else 0,
                                         onFontScaleChange = { newScale ->
                                             fontScale = newScale
                                             prefs.edit().putString("font_scale", newScale).apply()
