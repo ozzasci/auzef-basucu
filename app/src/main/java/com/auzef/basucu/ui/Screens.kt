@@ -1199,12 +1199,12 @@ fun QuizScreen(
         }
     }
     val secenekler = secenekData.options
-    val dogruHarf = secenekData.correctLetter.filter { it.second.isNotBlank() }
+    val dogruHarf = secenekData.correctLetter
 
             secenekler.forEach { (harf, metin) ->
                 val renk = when {
                     secilen == null -> MaterialTheme.colorScheme.surfaceVariant
-                    harf == soru.dogruCevap -> Color(0xFF4CAF50).copy(alpha = 0.28f)
+                    harf == dogruHarf -> Color(0xFF4CAF50).copy(alpha = 0.28f)
                     harf == secilen -> Color(0xFFF44336).copy(alpha = 0.28f)
                     else -> MaterialTheme.colorScheme.surfaceVariant
                 }
@@ -1212,7 +1212,7 @@ fun QuizScreen(
                     onClick = {
                         if (secilen == null) {
                             secilen = harf
-                            val dogruMu = harf == soru.dogruCevap
+                            val dogruMu = harf == dogruHarf
                             if (dogruMu) dogruSayisi++ else { yanlisSayisi++; buTestYanlislari.add(soru to harf) }
                             onAnswer(soru, dogruMu)
                         }
