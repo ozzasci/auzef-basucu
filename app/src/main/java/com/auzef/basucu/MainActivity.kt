@@ -19,8 +19,8 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import com.auzef.basucu.alarm.AlarmHelper
 import com.auzef.basucu.data.*
 import com.auzef.basucu.ui.*
@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
                 var aktifQuizStartIndex by remember { mutableStateOf(0) }
                 var aktifQuizStartDogru by remember { mutableStateOf(0) }
                 var aktifQuizStartYanlis by remember { mutableStateOf(0) }
+
                 var showResultScreen by remember { mutableStateOf(false) }
                 var resultBaslik by remember { mutableStateOf("") }
                 var resultToplam by remember { mutableStateOf(0) }
@@ -117,7 +118,15 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.RequestPermission()
                 ) {}
 
-                fun startQuiz(baslik: String, kategori: String, liste: List<SoruEntity>, startIndex: Int = 0, startD: Int = 0, startY: Int = 0) {
+                fun startQuiz(
+                    baslik: String,
+                    kategori: String,
+                    liste: List<SoruEntity>,
+                    startIndex: Int = 0,
+                    startD: Int = 0,
+                    startY: Int = 0
+                ) {
+                    showResultScreen = false
                     aktifQuizBaslik = baslik
                     aktifQuizKategori = kategori
                     aktifQuizSorular = liste
@@ -147,7 +156,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                                val exportBackupLauncher = rememberLauncherForActivityResult(
+                val exportBackupLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.CreateDocument("application/json")
                 ) { uri ->
                     uri?.let {
@@ -274,7 +283,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
-                                                        onFinish = { dogru, yanlis, yanlisListesi ->
+                            onFinish = { dogru, yanlis, yanlisListesi ->
                                 scope.launch {
                                     StudyStateHelper.clearSession(context)
                                     savedSession = null
@@ -304,7 +313,7 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     } else {
-                                                Scaffold(
+                        Scaffold(
                             topBar = {
                                 TopAppBar(
                                     title = { Text("AUZEF Tarih Asistanı", fontWeight = FontWeight.Bold) },
@@ -507,7 +516,6 @@ class MainActivity : ComponentActivity() {
                                             prefs.edit().putString("theme_mode", newMode).apply()
                                         },
                                         fontScale = fontScale,
-                            timeLimitSeconds = if (sinavModuAktif) aktifQuizSorular.size * 90 else 0,
                                         onFontScaleChange = { newScale ->
                                             fontScale = newScale
                                             prefs.edit().putString("font_scale", newScale).apply()
@@ -561,7 +569,6 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onImportBackup = {
                                             importBackupLauncher.launch(arrayOf("application/json", "*/*"))
-                                        }
                                         }
                                     )
                                 }
