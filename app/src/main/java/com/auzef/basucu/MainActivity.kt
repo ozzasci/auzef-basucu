@@ -2,6 +2,8 @@ package com.auzef.basucu
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -32,6 +34,12 @@ class MainActivity : ComponentActivity() {
 
         val fromNotif = intent?.getBooleanExtra(AlarmHelper.EXTRA_FROM_NOTIFICATION, false) ?: false
         val notifQCount = intent?.getIntExtra(AlarmHelper.EXTRA_QUESTION_COUNT, 5) ?: 5
+
+        val currentVersion = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0.1"
+        } catch (_: Exception) {
+            "1.0.1"
+        }
 
         setContent {
             MaterialTheme {
@@ -161,6 +169,7 @@ class MainActivity : ComponentActivity() {
                                     finalSayisi = finalSayisi,
                                     denemeSayisi = denemeSayisi,
                                     yanlisSayisi = yanlisSorular.size,
+                                    paketler = paketler,
                                     onStartKategori = { kat ->
                                         scope.launch {
                                             val liste = dao.getSorularByKategori(kat)
@@ -169,6 +178,18 @@ class MainActivity : ComponentActivity() {
                                             } else {
                                                 aktifQuizBaslik = "${kat.uppercase()} Testi"
                                                 aktifQuizKategori = kat
+                                                aktifQuizSorular = liste
+                                            }
+                                        }
+                                    },
+                                    onStartPaket = { paket ->
+                                        scope.launch {
+                                            val liste = dao.getSorularByPaket(paket.id)
+                                            if (liste.isEmpty()) {
+                                                Toast.makeText(context, "Bu pakette soru bulunamadı.", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                aktifQuizBaslik = paket.ders
+                                                aktifQuizKategori = paket.kategori
                                                 aktifQuizSorular = liste
                                             }
                                         }
@@ -208,9 +229,18 @@ class MainActivity : ComponentActivity() {
                                         initialHour = prefs.getInt("alarm_hour", 9),
                                         initialMinute = prefs.getInt("alarm_minute", 0),
                                         initialCount = prefs.getInt("alarm_q_count", 5),
+                                        currentVersion = currentVersion,
                                         onSave = { en, h, m, c ->
                                             AlarmHelper.saveAndScheduleAlarm(context, en, h, m, c)
                                             Toast.makeText(context, "Bildirim ayarları kaydedildi!", Toast.LENGTH_SHORT).show()
+                                        },
+                                        onCheckUpdate = {
+                                            val url = "https://github.com/ozzasci/auzef-basucu/releases/latest"
+                                            try {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                            } catch (e: Exception) {
+                                                Toast.makeText(context, "Bağlantı açılamadı: ${e.message}", Toast.LENGTH_SHORT).show()
+                                            }
                                         }
                                     )
                                 }
