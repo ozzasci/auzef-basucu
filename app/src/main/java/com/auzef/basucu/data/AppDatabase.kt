@@ -71,7 +71,7 @@ interface AuzefDao {
     @Query("DELETE FROM test_gecmisi")
     suspend fun clearTestGecmisi()
 
-    @Query("UPDATE sorular SET yanlisSayisi = 0, sonYanlisMi = 0")
+    @Query("UPDATE sorular SET yanlisSayisi = 0")
     suspend fun clearYanlislar()
 
     @Query("SELECT * FROM test_gecmisi ORDER BY tarih DESC")
