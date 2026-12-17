@@ -26,6 +26,17 @@ import com.auzef.basucu.ui.*
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var notifTrigger = mutableStateOf(0)
+    private var notifCountState = mutableStateOf(5)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(AlarmHelper.EXTRA_FROM_NOTIFICATION, false)) {
+            notifCountState.value = intent.getIntExtra(AlarmHelper.EXTRA_QUESTION_COUNT, 5)
+            notifTrigger.value++
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AlarmHelper.createNotificationChannel(this)
@@ -90,6 +101,17 @@ class MainActivity : ComponentActivity() {
                     }
                     if (fromNotif) {
                         val liste = dao.getRandomSorular(notifQCount)
+                        if (liste.isNotEmpty()) {
+                            aktifQuizBaslik = "Günlük Mini Test"
+                            aktifQuizKategori = "bildirim"
+                            aktifQuizSorular = liste
+                        }
+                    }
+                }
+
+                LaunchedEffect(notifTrigger.value) {
+                    if (notifTrigger.value > 0) {
+                        val liste = dao.getRandomSorular(notifCountState.value)
                         if (liste.isNotEmpty()) {
                             aktifQuizBaslik = "Günlük Mini Test"
                             aktifQuizKategori = "bildirim"
