@@ -1061,7 +1061,6 @@ fun QuizScreen(
         tts.stop()
         isSpeaking = false
     }
-    val shuffledOptions = remember(soru.id) { SmartQuizHelper.shuffleOptions(soru) }
     var kalanSaniye by remember(timeLimitSeconds) { mutableStateOf(timeLimitSeconds) }
 
     LaunchedEffect(timeLimitSeconds) {
@@ -1180,7 +1179,13 @@ fun QuizScreen(
                 }
             }
 
-            val secenekler = shuffledOptions.options.filter { it.second.isNotBlank() }
+            val secenekler = buildList {
+        if (soru.secenekA.isNotBlank()) add("A" to soru.secenekA)
+        if (soru.secenekB.isNotBlank()) add("B" to soru.secenekB)
+        if (soru.secenekC.isNotBlank()) add("C" to soru.secenekC)
+        if (soru.secenekD.isNotBlank()) add("D" to soru.secenekD)
+        if (soru.secenekE.isNotBlank()) add("E" to soru.secenekE)
+    }.filter { it.second.isNotBlank() }
 
             secenekler.forEach { (harf, metin) ->
                 val renk = when {
