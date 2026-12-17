@@ -737,10 +737,13 @@ fun SettingsScreen(
     onPaletteChange: (String) -> Unit = {},
     onThemeChange: (String) -> Unit,
     fontScale: String,
+    shuffleOptions: Boolean = false,
     onFontScaleChange: (String) -> Unit,
     soundEnabled: Boolean,
     onSoundChange: (Boolean) -> Unit,
     hapticEnabled: Boolean,
+    shuffleOptions: Boolean = false,
+    onShuffleChange: (Boolean) -> Unit = {},
     onHapticChange: (Boolean) -> Unit,
     initialExamName: String,
     initialExamDay: Int,
@@ -1179,13 +1182,25 @@ fun QuizScreen(
                 }
             }
 
-            val secenekler = buildList {
-        if (soru.secenekA.isNotBlank()) add("A" to soru.secenekA)
-        if (soru.secenekB.isNotBlank()) add("B" to soru.secenekB)
-        if (soru.secenekC.isNotBlank()) add("C" to soru.secenekC)
-        if (soru.secenekD.isNotBlank()) add("D" to soru.secenekD)
-        if (soru.secenekE.isNotBlank()) add("E" to soru.secenekE)
-    }.filter { it.second.isNotBlank() }
+            val secenekData = remember(soru.id, shuffleOptions) {
+        if (shuffleOptions) {
+            SmartQuizHelper.shuffleOptions(soru)
+        } else {
+            val orig = buildList {
+                if (soru.secenekA.isNotBlank()) add("A" to soru.secenekA)
+                if (soru.secenekB.isNotBlank()) add("B" to soru.secenekB)
+                if (soru.secenekC.isNotBlank()) add("C" to soru.secenekC)
+                if (soru.secenekD.isNotBlank()) add("D" to soru.secenekD)
+                if (soru.secenekE.isNotBlank()) add("E" to soru.secenekE)
+            }
+            com.auzef.basucu.data.ShuffledOptions(
+                options = orig,
+                correctLetter = soru.dogruCevap.trim().uppercase()
+            )
+        }
+    }
+    val secenekler = secenekData.options
+    val dogruHarf = secenekData.correctLetter.filter { it.second.isNotBlank() }
 
             secenekler.forEach { (harf, metin) ->
                 val renk = when {

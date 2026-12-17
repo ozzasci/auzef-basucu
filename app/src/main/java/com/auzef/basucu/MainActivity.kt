@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
             var fontScale by remember { mutableStateOf(prefs.getString("font_scale", "normal") ?: "normal") }
             var soundEnabled by remember { mutableStateOf(prefs.getBoolean("sound_enabled", true)) }
             var hapticEnabled by remember { mutableStateOf(prefs.getBoolean("haptic_enabled", true)) }
+            var shuffleOptions by remember { mutableStateOf(prefs.getBoolean("shuffle_options", false)) }
 
             val isDark = when (themeMode) {
                 "dark" -> true
@@ -364,6 +365,7 @@ class MainActivity : ComponentActivity() {
                             initialDogru = aktifQuizStartDogru,
                             initialYanlis = aktifQuizStartYanlis,
                             fontScale = fontScale,
+                            shuffleOptions = shuffleOptions,
                             timeLimitSeconds = if (sinavModuAktif) aktifQuizSorular.size * 90 else 0,
                             starredIds = starredIds,
                             onToggleStar = { id ->
@@ -632,6 +634,7 @@ class MainActivity : ComponentActivity() {
                                             prefs.edit().putString("theme_mode", newMode).apply()
                                         },
                                         fontScale = fontScale,
+                            shuffleOptions = shuffleOptions,
                                         onFontScaleChange = { newScale ->
                                             fontScale = newScale
                                             prefs.edit().putString("font_scale", newScale).apply()
@@ -642,6 +645,11 @@ class MainActivity : ComponentActivity() {
                                             prefs.edit().putBoolean("sound_enabled", newVal).apply()
                                         },
                                         hapticEnabled = hapticEnabled,
+                                        shuffleOptions = shuffleOptions,
+                                        onShuffleChange = { newVal ->
+                                            shuffleOptions = newVal
+                                            prefs.edit().putBoolean("shuffle_options", newVal).apply()
+                                        },
                                         onHapticChange = { newVal ->
                                             hapticEnabled = newVal
                                             prefs.edit().putBoolean("haptic_enabled", newVal).apply()
