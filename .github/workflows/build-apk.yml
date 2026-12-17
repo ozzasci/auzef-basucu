@@ -19,6 +19,21 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
+    - name: Sabit mza Anahtarını (Keystore) Cache'ten Getir
+      id: cache-keystore
+      uses: actions/cache@v4
+      with:
+        path: app/stable.keystore
+        key: auzef-stable-keystore-v1
+
+    - name: Keystore Yoksa Oluştur
+      if: steps.cache-keystore.outputs.cache-hit != 'true'
+      run: |
+        keytool -genkey -v -keystore app/stable.keystore \
+          -storepass auzefpassword -alias auzefkey -keypass auzefpassword \
+          -keyalg RSA -keysize 2048 -validity 10000 \
+          -dname "CN=AUZEF, OU=Basucu, O=AUZEF, L=Ankara, S=Ankara, C=TR"
+
     - name: Gradle Kur
       uses: gradle/actions/setup-gradle@v4
       with:
