@@ -1,4 +1,4 @@
-﻿name: Build AUZEF APK
+name: Build AUZEF APK
 
 on:
   push:
@@ -25,7 +25,9 @@ jobs:
         gradle-version: '8.7'
 
     - name: Debug APK Derle
-      run: gradle assembleDebug
+      env:
+        GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+      run: gradle assembleDebug --no-daemon -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m"
 
     - name: APK Dosyasını Yükle
       uses: actions/upload-artifact@v4
