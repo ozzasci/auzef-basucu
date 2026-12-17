@@ -299,7 +299,7 @@ class MainActivity : ComponentActivity() {
                                         initialCount = prefs.getInt("alarm_q_count", 5),
                                         currentVersion = currentVersion,
                                         onSaveAlarm = { en, h, m, c ->
-                                            AlarmHelper.saveAndScheduleAlarm(context, en, h, m, c)
+                                            AlarmHelper.saveAndScheduleAll(context, slots, c)
                                             Toast.makeText(context, "Bildirim ayarları kaydedildi!", Toast.LENGTH_SHORT).show()
                                         },
                                         onCheckUpdate = {
