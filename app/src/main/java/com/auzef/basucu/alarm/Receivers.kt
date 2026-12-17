@@ -12,8 +12,9 @@ class QuizAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         AlarmHelper.createNotificationChannel(context)
         val qCount = intent.getIntExtra(AlarmHelper.EXTRA_QUESTION_COUNT, 5)
+        val slotId = intent.getIntExtra(AlarmHelper.EXTRA_SLOT_ID, AlarmHelper.SLOT_MORNING)
+        val slotLabel = intent.getStringExtra(AlarmHelper.EXTRA_SLOT_LABEL) ?: "Günlük"
 
-        // Bildirime tıklandığında MainActivity'yi doğrudan test modunda aç
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(AlarmHelper.EXTRA_FROM_NOTIFICATION, true)
@@ -22,14 +23,14 @@ class QuizAlarmReceiver : BroadcastReceiver() {
 
         val pendingIntent = PendingIntent.getActivity(
             context,
-            2001,
+            2000 + slotId,
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val notification = NotificationCompat.Builder(context, AlarmHelper.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("AUZEF Test Zamanı!")
+            .setContentTitle("AUZEF $slotLabel Test Zamanı!")
             .setContentText("Senin için $qCount soruluk hızlı bir tekrar testi hazır. Başlamak için dokun.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pendingIntent)
@@ -37,19 +38,14 @@ class QuizAlarmReceiver : BroadcastReceiver() {
             .build()
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(3001, notification)
+        manager.notify(3000 + slotId, notification)
 
-        // Ertesi günün aynı dakikasına tam zamanlı alarmı yeniden kur
+        // Sadece çalan slotu ertesi günün aynı dakikasına yeniden kur
         val prefs = context.getSharedPreferences(AlarmHelper.PREFS_NAME, Context.MODE_PRIVATE)
-        if (prefs.getBoolean("alarm_enabled", false)) {
-            AlarmHelper.saveAndScheduleAlarm(
-                context = context,
-                enabled = true,
-                hour = prefs.getInt("alarm_hour", 9),
-                minute = prefs.getInt("alarm_minute", 0),
-                questionCount = prefs.getInt("alarm_q_count", qCount)
-            )
-        }
+        val savedCount = prefs.getInt("alarm_q_count", qCount)
+        AlarmHelper.getSlotConfigs(context)
+            .find { it.id == slotId && it.enabled }
+            ?.let { AlarmHelper.scheduleSlot(context, it, savedCount) }
     }
 }
 
@@ -57,15 +53,10 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             val prefs = context.getSharedPreferences(AlarmHelper.PREFS_NAME, Context.MODE_PRIVATE)
-            if (prefs.getBoolean("alarm_enabled", false)) {
-                AlarmHelper.saveAndScheduleAlarm(
-                    context = context,
-                    enabled = true,
-                    hour = prefs.getInt("alarm_hour", 9),
-                    minute = prefs.getInt("alarm_minute", 0),
-                    questionCount = prefs.getInt("alarm_q_count", 5)
-                )
-            }
+            val savedCount = prefs.getInt("alarm_q_count", 5)
+            AlarmHelper.getSlotConfigs(context)
+                .filter { it.enabled }
+                .forEach { AlarmHelper.scheduleSlot(context, it, savedCount) }
         }
     }
 }
