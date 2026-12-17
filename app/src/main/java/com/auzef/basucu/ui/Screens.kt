@@ -411,7 +411,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366), contentColor = Color.White)
                 ) {
-                    Icon(Icons.Default.Chat, contentDescription = "WhatsApp")
+                    Icon(Icons.Default.Phone, contentDescription = "WhatsApp")
                     Spacer(Modifier.width(8.dp))
                     Text("WhatsApp: 0530 908 22 76")
                 }
@@ -632,7 +632,7 @@ private fun LinkRow(title: String, url: String, onOpen: (String) -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(title, style = MaterialTheme.typography.bodyMedium)
-            Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+            Icon(Icons.Default.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
         }
     }
 }
