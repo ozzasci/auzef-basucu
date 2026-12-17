@@ -2,7 +2,7 @@ package com.auzef.basucu.data
 
 object ManualQuestionHelper {
     suspend fun addManualQuestion(
-        dao: AppDao,
+        dao: AuzefDao,
         kategori: String,
         ders: String,
         donem: String,

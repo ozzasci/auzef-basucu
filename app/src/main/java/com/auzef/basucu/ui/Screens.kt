@@ -565,18 +565,6 @@ fun StatsScreen(gecmis: List<TestGecmisiEntity>, yanlisSayisi: Int, yildizSayisi
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Genel Başarı: %$basari", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            if (timeLimitSeconds > 0) {
-            val dk = kalanSaniye / 60
-            val sn = kalanSaniye % 60
-            val timerColor = if (kalanSaniye <= 300) Color(0xFFC62828) else MaterialTheme.colorScheme.primary
-            Text(
-                "Kalan Süre: %02d:%02d".format(dk, sn),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = timerColor,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-        }
         LinearProgressIndicator(
                         progress = { (basari / 100f).coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
@@ -668,18 +656,6 @@ fun StatsScreen(gecmis: List<TestGecmisiEntity>, yanlisSayisi: Int, yildizSayisi
                             Text(ders, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             Text("%$yuzde (${dt.first}/${dt.second})", fontWeight = FontWeight.Bold, color = barColor)
                         }
-                                if (timeLimitSeconds > 0) {
-            val dk = kalanSaniye / 60
-            val sn = kalanSaniye % 60
-            val timerColor = if (kalanSaniye <= 300) Color(0xFFC62828) else MaterialTheme.colorScheme.primary
-            Text(
-                "Kalan Süre: %02d:%02d".format(dk, sn),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = timerColor,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-        }
         LinearProgressIndicator(
                             progress = { (yuzde / 100f).coerceIn(0f, 1f) },
                             color = barColor,

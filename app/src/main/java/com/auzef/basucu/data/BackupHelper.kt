@@ -35,7 +35,7 @@ data class AppBackupData(
 object BackupHelper {
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
-    suspend fun createBackupJson(context: Context, dao: AppDao): String {
+    suspend fun createBackupJson(context: Context, dao: AuzefDao): String {
         val prefs = context.getSharedPreferences(AlarmHelper.PREFS_NAME, Context.MODE_PRIVATE)
         val slots = AlarmHelper.getSlotConfigs(context).map {
             BackupSlot(it.id, it.keyPrefix, it.label, it.enabled, it.hour, it.minute)
@@ -58,7 +58,7 @@ object BackupHelper {
         return gson.toJson(data)
     }
 
-    suspend fun restoreFromBackupJson(context: Context, dao: AppDao, json: String): Result<AppBackupData> {
+    suspend fun restoreFromBackupJson(context: Context, dao: AuzefDao, json: String): Result<AppBackupData> {
         return try {
             val data = gson.fromJson(json, AppBackupData::class.java)
                 ?: return Result.failure(IllegalArgumentException("Geçersiz yedek dosyası."))
