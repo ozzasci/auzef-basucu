@@ -2,6 +2,17 @@ package com.auzef.basucu
 
 import android.Manifest
 import android.content.Context
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import java.io.File
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -188,6 +199,11 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
 
                 var showSplash by remember { mutableStateOf(true) }
+                var profilePhotoVersion by remember { mutableIntStateOf(0) }
+                val headerAvatarBitmap = remember(profilePhotoVersion) {
+                    val f = File(context.filesDir, "profile_photo.jpg")
+                    if (f.exists() && f.length() > 0L) BitmapFactory.decodeFile(f.absolutePath) else null
+                }
                 var userProfileName by remember {
                     mutableStateOf(
                         context.getSharedPreferences("user_profile_prefs", Context.MODE_PRIVATE)
@@ -448,11 +464,23 @@ class MainActivity : ComponentActivity() {
                                     ),
                                     actions = {
                                         IconButton(onClick = { aktifSekme = 5 }) {
-                                            Icon(
-                                                imageVector = Icons.Default.AccountCircle,
-                                                contentDescription = "Profil",
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                            )
+                                            if (headerAvatarBitmap != null) {
+                                                Image(
+                                                    bitmap = headerAvatarBitmap.asImageBitmap(),
+                                                    contentDescription = "Profil",
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier
+                                                        .size(32.dp)
+                                                        .clip(CircleShape)
+                                                        .border(1.5.dp, MaterialTheme.colorScheme.onPrimaryContainer, CircleShape)
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Default.AccountCircle,
+                                                    contentDescription = "Profil",
+                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                                )
+                                            }
                                         }
                                     }
                                 )
@@ -669,6 +697,7 @@ class MainActivity : ComponentActivity() {
                                         yanlisSayisi = yanlisSorular.size,
                                         yildizSayisi = starredIds.size,
                                         onNameChanged = { userProfileName = it },
+                                        onPhotoChanged = { profilePhotoVersion++ },
                                         onBack = { aktifSekme = 0 }
                                     )
                                     3 -> SettingsScreen(

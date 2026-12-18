@@ -71,6 +71,7 @@ fun ProfileScreen(
     yanlisSayisi: Int,
     yildizSayisi: Int,
     onNameChanged: (String) -> Unit,
+    onPhotoChanged: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -92,6 +93,7 @@ fun ProfileScreen(
         uri?.let {
             if (ProfilePrefs.savePhotoFromUri(context, it)) {
                 photoVersion++
+                onPhotoChanged()
                 Toast.makeText(context, "Profil fotoğrafı güncellendi!", Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(context, "Fotoğraf kaydedilemedi.", Toast.LENGTH_SHORT).show()
