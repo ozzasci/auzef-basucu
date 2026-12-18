@@ -1,5 +1,6 @@
 package com.auzef.basucu.ui
 
+import android.content.ComponentName
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,10 +16,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.auzef.basucu.audio.SesliDersService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -48,24 +53,32 @@ fun SesliDerslerScreen(
     var toplamSure by remember { mutableLongStateOf(0L) }
     var hiz by remember { mutableFloatStateOf(1.0f) }
 
-    val exoPlayer = remember(context) {
-        ExoPlayer.Builder(context).build().apply {
-            addListener(object : Player.Listener {
+    var controller by remember { mutableStateOf<MediaController?>(null) }
+
+    DisposableEffect(context) {
+        val token = SessionToken(context, ComponentName(context, SesliDersService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        future.addListener({
+            val mc = future.get()
+            mc.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     caliyorMu = isPlaying
                 }
             })
+            controller = mc
+            caliyorMu = mc.isPlaying
+        }, ContextCompat.getMainExecutor(context))
+
+        onDispose {
+            MediaController.releaseFuture(future)
+            controller = null
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose { exoPlayer.release() }
-    }
-
-    LaunchedEffect(aktifDers, caliyorMu) {
-        while (aktifDers != null) {
-            suankiKonum = exoPlayer.currentPosition.coerceAtLeast(0L)
-            toplamSure = exoPlayer.duration.coerceAtLeast(0L)
+    LaunchedEffect(controller, aktifDers, caliyorMu) {
+        while (controller != null) {
+            suankiKonum = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            toplamSure = controller?.duration?.coerceAtLeast(0L) ?: 0L
             delay(1000L)
         }
     }
@@ -175,14 +188,25 @@ fun SesliDerslerScreen(
                                             )
                                         },
                                         modifier = Modifier.clickable {
+                                            val mc = controller ?: return@clickable
                                             if (aktifDers?.id == kayit.id) {
-                                                if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                                if (mc.isPlaying) mc.pause() else mc.play()
                                             } else {
                                                 aktifDers = kayit
-                                                exoPlayer.setMediaItem(MediaItem.fromUri(kayit.url))
-                                                exoPlayer.playbackParameters = PlaybackParameters(hiz)
-                                                exoPlayer.prepare()
-                                                exoPlayer.play()
+                                                val mediaItem = MediaItem.Builder()
+                                                    .setMediaId(kayit.id)
+                                                    .setUri(kayit.url)
+                                                    .setMediaMetadata(
+                                                        MediaMetadata.Builder()
+                                                            .setTitle(kayit.baslik)
+                                                            .setArtist(kayit.ders)
+                                                            .build()
+                                                    )
+                                                    .build()
+                                                mc.setMediaItem(mediaItem)
+                                                mc.playbackParameters = PlaybackParameters(hiz)
+                                                mc.prepare()
+                                                mc.play()
                                             }
                                         }
                                     )
@@ -204,19 +228,22 @@ fun SesliDerslerScreen(
                     sureMs = toplamSure,
                     hiz = hiz,
                     onPlayPause = {
-                        if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                        val mc = controller ?: return@MiniOynatici
+                        if (mc.isPlaying) mc.pause() else mc.play()
                     },
                     onGeri15 = {
-                        exoPlayer.seekTo((exoPlayer.currentPosition - 15_000L).coerceAtLeast(0L))
+                        val mc = controller ?: return@MiniOynatici
+                        mc.seekTo((mc.currentPosition - 15_000L).coerceAtLeast(0L))
                     },
                     onIleri15 = {
-                        val hedef = exoPlayer.currentPosition + 15_000L
-                        exoPlayer.seekTo(if (toplamSure > 0) hedef.coerceAtMost(toplamSure) else hedef)
+                        val mc = controller ?: return@MiniOynatici
+                        val hedef = mc.currentPosition + 15_000L
+                        mc.seekTo(if (toplamSure > 0) hedef.coerceAtMost(toplamSure) else hedef)
                     },
-                    onSeek = { yeniKonum -> exoPlayer.seekTo(yeniKonum) },
+                    onSeek = { yeniKonum -> controller?.seekTo(yeniKonum) },
                     onHizDegistir = { yeniHiz ->
                         hiz = yeniHiz
-                        exoPlayer.playbackParameters = PlaybackParameters(yeniHiz)
+                        controller?.playbackParameters = PlaybackParameters(yeniHiz)
                     }
                 )
             }

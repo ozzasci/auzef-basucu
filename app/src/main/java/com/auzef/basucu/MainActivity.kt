@@ -437,39 +437,53 @@ class MainActivity : ComponentActivity() {
                                 )
                             },
                             bottomBar = {
-                                NavigationBar {
+                                NavigationBar(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                ) {
+                                    val navColors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        indicatorColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                                        unselectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                    )
                                     NavigationBarItem(
                                         selected = aktifSekme == 0,
                                         onClick = { aktifSekme = 0 },
                                         icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                                        label = { Text("Ana Sayfa") }
+                                        label = { Text("Ana", maxLines = 1, softWrap = false) },
+                                        colors = navColors
                                     )
                                     NavigationBarItem(
                                         selected = aktifSekme == 1,
                                         onClick = { aktifSekme = 1 },
                                         icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                                        label = { Text("JSON") }
+                                        label = { Text("JSON", maxLines = 1, softWrap = false) },
+                                        colors = navColors
                                     )
                                     NavigationBarItem(
                                         selected = aktifSekme == 2,
                                         onClick = { aktifSekme = 2 },
                                         icon = { Icon(Icons.Default.List, contentDescription = null) },
-                                        label = { Text("statistik") }
+                                        label = { Text("Rapor", maxLines = 1, softWrap = false) },
+                                        colors = navColors
                                     )
                                     NavigationBarItem(
                                         selected = aktifSekme == 3,
                                         onClick = { aktifSekme = 3 },
                                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                        label = { Text("Ayarlar") }
+                                        label = { Text("Ayar", maxLines = 1, softWrap = false) },
+                                        colors = navColors
                                     )
                                     NavigationBarItem(
                                         selected = aktifSekme == 4,
                                         onClick = { aktifSekme = 4 },
                                         icon = { Icon(Icons.Default.Headphones, contentDescription = null) },
-                                        label = { Text("Sesli") }
+                                        label = { Text("Sesli", maxLines = 1, softWrap = false) },
+                                        colors = navColors
                                     )
-                                }
-                            }
+                                }}
                         ) { padding ->
                             Box(modifier = Modifier.padding(padding)) {
                                 when (aktifSekme) {
