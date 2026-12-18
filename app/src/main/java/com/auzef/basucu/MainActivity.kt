@@ -462,6 +462,12 @@ class MainActivity : ComponentActivity() {
                                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                                         label = { Text("Ayarlar") }
                                     )
+                                    NavigationBarItem(
+                                        selected = aktifSekme == 4,
+                                        onClick = { aktifSekme = 4 },
+                                        icon = { Icon(Icons.Default.Headphones, contentDescription = null) },
+                                        label = { Text("Sesli") }
+                                    )
                                 }
                             }
                         ) { padding ->
@@ -622,6 +628,7 @@ class MainActivity : ComponentActivity() {
                                             Toast.makeText(context, "Yıldızlı sorular temizlendi.", Toast.LENGTH_SHORT).show()
                                         }
                                     )
+                                    4 -> SesliDerslerScreen()
                                     3 -> SettingsScreen(
                                         themeMode = themeMode,
                                         themePalette = themePalette,
