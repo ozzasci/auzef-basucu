@@ -187,6 +187,13 @@ class MainActivity : ComponentActivity() {
                 val context = LocalContext.current
                 val scope = rememberCoroutineScope()
 
+                var showSplash by remember { mutableStateOf(true) }
+                var userProfileName by remember {
+                    mutableStateOf(
+                        context.getSharedPreferences("user_profile_prefs", Context.MODE_PRIVATE)
+                            .getString("user_name", "") ?: ""
+                    )
+                }
                 var aktifSekme by remember { mutableStateOf(0) }
                 var bekleyenKategori by remember { mutableStateOf("vize") }
                 var seciliSoruLimiti by remember { mutableStateOf(20) }
@@ -334,7 +341,12 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    if (showResultScreen) {
+                    if (showSplash) {
+                        SplashScreen(
+                            userName = userProfileName,
+                            onTimeout = { showSplash = false }
+                        )
+                    } else if (showResultScreen) {
                         QuizResultScreen(
                             baslik = resultBaslik,
                             toplamSoru = resultToplam,
@@ -433,7 +445,16 @@ class MainActivity : ComponentActivity() {
                                     colors = TopAppBarDefaults.topAppBarColors(
                                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                                         titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
+                                    ),
+                                    actions = {
+                                        IconButton(onClick = { aktifSekme = 5 }) {
+                                            Icon(
+                                                imageVector = Icons.Default.AccountCircle,
+                                                contentDescription = "Profil",
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                        }
+                                    }
                                 )
                             },
                             bottomBar = {
@@ -643,6 +664,13 @@ class MainActivity : ComponentActivity() {
                                         }
                                     )
                                     4 -> SesliDerslerScreen()
+                                    5 -> ProfileScreen(
+                                        gecmis = gecmis,
+                                        yanlisSayisi = yanlisSorular.size,
+                                        yildizSayisi = starredIds.size,
+                                        onNameChanged = { userProfileName = it },
+                                        onBack = { aktifSekme = 0 }
+                                    )
                                     3 -> SettingsScreen(
                                         themeMode = themeMode,
                                         themePalette = themePalette,
